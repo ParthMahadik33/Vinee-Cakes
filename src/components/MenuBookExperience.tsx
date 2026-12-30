@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import {
-  ArrowLeft,
+  ArrowUp,
   BookOpen,
   BookOpenText,
   CaretLeft,
@@ -18,7 +18,7 @@ import { MenuBookCover } from './MenuBookCover';
 import { MenuPageContent } from './MenuPageContent';
 
 interface MenuBookExperienceProps {
-  onBackToShowcase: () => void;
+  onBookOpenChange?: (isOpen: boolean) => void;
 }
 
 type BookPhase = 'closed' | 'opening' | 'open' | 'closing';
@@ -59,7 +59,7 @@ function getInitialMenuParams() {
   };
 }
 
-export function MenuBookExperience({ onBackToShowcase }: MenuBookExperienceProps) {
+export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps = {}) {
   const init = useRef(getInitialMenuParams()).current;
 
   const [bookPhase, setBookPhase] = useState<BookPhase>(init.startOpen ? 'open' : 'closed');
@@ -533,28 +533,45 @@ export function MenuBookExperience({ onBackToShowcase }: MenuBookExperienceProps
     [bookPhase, goToMobilePage, goToSpread, isDesktop, openBook]
   );
 
-  // Keyboard navigation: Left/Right turn pages when open; Escape closes book (or exits if closed)
+  // Inform parent when book is open so hero keyboard arrows pause cleanly
+  useEffect(() => {
+    onBookOpenChange?.(bookPhase !== 'closed');
+  }, [bookPhase, onBookOpenChange]);
+
+  // Smoothly scroll back up to the #home hero section (same page, no reload)
+  const handleBackToTopClick = useCallback(
+    (event: React.MouseEvent<HTMLAnchorElement>) => {
+      event.preventDefault();
+      const homeEl = document.getElementById('home');
+      if (homeEl) {
+        homeEl.scrollIntoView({
+          behavior: reducedMotion ? 'auto' : 'smooth',
+          block: 'start',
+        });
+      }
+    },
+    [reducedMotion]
+  );
+
+  // Keyboard navigation: Left/Right turn pages when open; Escape closes book in place
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (bookPhase !== 'open') return;
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (bookPhase === 'open') {
-          closeBook();
-        } else if (bookPhase === 'closed') {
-          onBackToShowcase();
-        }
-      } else if (bookPhase === 'open' && e.key === 'ArrowRight') {
+        closeBook();
+      } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         handleNext();
-      } else if (bookPhase === 'open' && e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         handlePrev();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [bookPhase, closeBook, handleNext, handlePrev, onBackToShowcase]);
+  }, [bookPhase, closeBook, handleNext, handlePrev]);
 
   // Mobile swipe navigation
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
@@ -617,13 +634,23 @@ export function MenuBookExperience({ onBackToShowcase }: MenuBookExperienceProps
   const showDesktopCoverHinge = bookPhase === 'opening' || bookPhase === 'closing';
 
   return (
-    <main
-      id="cake-menu-book"
+    <section
+      id="menu"
       aria-label="Vini Cakes — The Cake Book Interactive Menu"
-      className="book-studio-backdrop relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip text-[#faf3e6]"
+      className="book-studio-backdrop relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip border-t border-[#e5bd86]/16 text-[#faf3e6]"
     >
-      {/* Subtle studio paper-grain ambience */}
-      <div className="editorial-grain pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
+      {/* Subtle top seam transition shadow separating the hero from the studio table */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(12, 4, 2, 0.42) 0%, transparent 100%)',
+        }}
+      />
+
+      {/* Subtle studio paper-grain ambience scoped to the menu section */}
+      <div className="editorial-grain pointer-events-none absolute inset-0 z-0" aria-hidden="true" />
 
       {/* Screen-reader live region */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
@@ -634,16 +661,16 @@ export function MenuBookExperience({ onBackToShowcase }: MenuBookExperienceProps
             : `Open on ${BOOK_PAGES[mobilePageIndex].categoryTitle}, page ${BOOK_PAGES[mobilePageIndex].pageLabel} of 0${BOOK_PAGES.length}.`}
       </div>
 
-      {/* TOP BAR: Back to Showcase + Category Index (when open) + Close Book */}
-      <header className="relative z-40 mx-auto flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-2 sm:px-8 sm:pt-6">
-        <button
-          type="button"
-          onClick={onBackToShowcase}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#e5bd86]/22 bg-[#2d1209]/75 px-4 py-2 text-xs font-semibold tracking-[0.06em] text-[#faf3e6] backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-95 sm:text-sm"
+      {/* TOP BAR: In-page Back to Top + Category Index (when open) + Close Book */}
+      <header className="relative z-40 mx-auto flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-3 px-4 pt-6 pb-2 sm:px-8 sm:pt-8">
+        <a
+          href="#home"
+          onClick={handleBackToTopClick}
+          className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#e5bd86]/22 bg-[#2d1209]/75 px-4 py-2 text-xs font-semibold tracking-[0.06em] text-[#faf3e6] no-underline backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-95 sm:text-sm"
         >
-          <ArrowLeft size={16} weight="bold" aria-hidden="true" />
+          <ArrowUp size={15} weight="bold" aria-hidden="true" />
           <span>Back to Showcase</span>
-        </button>
+        </a>
 
         {/* Category Jump Tabs (visible when open on desktop) */}
         {bookPhase === 'open' && (
@@ -1099,6 +1126,6 @@ export function MenuBookExperience({ onBackToShowcase }: MenuBookExperienceProps
           </div>
         )}
       </footer>
-    </main>
+    </section>
   );
 }

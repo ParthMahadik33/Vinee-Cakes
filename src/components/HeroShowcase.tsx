@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowLeft, ArrowRight, BookOpenText } from '@phosphor-icons/react';
 import {
   DEFAULT_FLAVOUR_INDEX,
@@ -15,30 +14,21 @@ import { CakeStage } from './CakeStage';
 import { FlavourSelector } from './FlavourSelector';
 import { CinematicLightLayer } from './CinematicLightLayer';
 
-gsap.registerPlugin(ScrollTrigger);
-
 interface PendingTransition {
   index: number;
   direction: 1 | -1;
 }
 
 interface HeroShowcaseProps {
-  initialFlavourIndex?: number;
-  onFlavourChange?: (index: number) => void;
-  onOpenMenu?: () => void;
+  /** Pause hero keyboard arrow shortcuts while the inline menu book below is open */
+  isKeyboardPaused?: boolean;
 }
 
-export function HeroShowcase({
-  initialFlavourIndex,
-  onFlavourChange,
-  onOpenMenu,
-}: HeroShowcaseProps = {}) {
+export function HeroShowcase({ isKeyboardPaused = false }: HeroShowcaseProps = {}) {
   const initialIndex =
-    initialFlavourIndex !== undefined
-      ? getWrappedIndex(initialFlavourIndex)
-      : typeof window !== 'undefined'
-        ? getFlavourIndexBySlug(new URLSearchParams(window.location.search).get('flavour'))
-        : DEFAULT_FLAVOUR_INDEX;
+    typeof window !== 'undefined'
+      ? getFlavourIndexBySlug(new URLSearchParams(window.location.search).get('flavour'))
+      : DEFAULT_FLAVOUR_INDEX;
 
   const [activeIndex, setActiveIndex] = useState<number>(initialIndex);
   const [outgoingIndex, setOutgoingIndex] = useState<number | null>(null);
@@ -53,7 +43,6 @@ export function HeroShowcase({
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
 
-  const scrollTrackRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const copyGroupRef = useRef<HTMLDivElement>(null);
@@ -100,12 +89,12 @@ export function HeroShowcase({
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Pause decorative motion when hero leaves viewport OR browser tab is hidden
+  // Pause decorative motion and hero keyboard shortcuts when scrolled away or tab hidden
   useEffect(() => {
     const handleVisibility = () => setIsTabActive(!document.hidden);
     document.addEventListener('visibilitychange', handleVisibility);
 
-    const el = scrollTrackRef.current;
+    const el = heroRef.current;
     let observer: IntersectionObserver | null = null;
     if (el && typeof IntersectionObserver !== 'undefined') {
       observer = new IntersectionObserver(
@@ -115,7 +104,7 @@ export function HeroShowcase({
             setIsHeroVisible(entry.isIntersecting);
           }
         },
-        { threshold: 0.05 }
+        { threshold: 0.25 }
       );
       observer.observe(el);
     }
@@ -128,11 +117,10 @@ export function HeroShowcase({
 
   const motionActive = isHeroVisible && isTabActive && !reducedMotion;
 
-  // Opening entrance choreography directly on Red Velvet (01 / 07) + selective scroll parallax
+  // Opening entrance choreography directly on Red Velvet (01 / 07) — zero scroll-linked transforms
   useLayoutEffect(() => {
     const heroEl = heroRef.current;
-    const trackEl = scrollTrackRef.current;
-    if (!heroEl || !trackEl) return;
+    if (!heroEl) return;
 
     const initialVars = themeToCssVars(FLAVOURS[initialIndex].theme);
     gsap.set([heroEl, document.documentElement], initialVars);
@@ -184,74 +172,10 @@ export function HeroShowcase({
           }
         );
       }
-
-      // Selective ScrollTrigger parallax on desktop (essential text & controls remain stationary)
-      const mm = gsap.matchMedia();
-      mm.add('(min-width: 1024px)', () => {
-        const triggerConfig: ScrollTrigger.Vars = {
-          trigger: trackEl,
-          start: 'top top',
-          end: 'bottom bottom',
-          scrub: 0.65,
-        };
-
-        // Background diffused studio spotlight: slow independent depth drift
-        if (spotlightRef.current) {
-          gsap.to(spotlightRef.current, {
-            y: -18,
-            scale: 1.03,
-            ease: 'none',
-            scrollTrigger: triggerConfig,
-          });
-        }
-
-        // Distant back-plane crumbs: slow drift
-        if (backDecorWrapperRef.current) {
-          gsap.to(backDecorWrapperRef.current, {
-            y: -26,
-            ease: 'none',
-            scrollTrigger: triggerConfig,
-          });
-        }
-
-        // Midground cake visual + shadow: restrained moderate lift
-        if (parallaxStageRef.current) {
-          gsap.to(parallaxStageRef.current, {
-            y: -32,
-            ease: 'none',
-            scrollTrigger: triggerConfig,
-          });
-        }
-
-        // Foreground crumbs: slightly faster independent speed
-        if (frontDecorWrapperRef.current) {
-          gsap.to(frontDecorWrapperRef.current, {
-            y: -68,
-            ease: 'none',
-            scrollTrigger: triggerConfig,
-          });
-        }
-      });
-
-      // Mobile: lightweight subtle scroll lift on cake only (text stays still)
-      mm.add('(max-width: 1023px)', () => {
-        if (parallaxStageRef.current) {
-          gsap.to(parallaxStageRef.current, {
-            y: -14,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: trackEl,
-              start: 'top top',
-              end: 'bottom top',
-              scrub: 0.5,
-            },
-          });
-        }
-      });
-    }, trackEl);
+    }, heroEl);
 
     return () => ctx.revert();
-  }, [reducedMotion]);
+  }, [initialIndex, reducedMotion]);
 
   // Ultra-restrained desktop studio pointer depth (no wobble, never crosses left text gutter)
   useEffect(() => {
@@ -488,14 +412,10 @@ export function HeroShowcase({
     };
   }, [activeIndex, reducedMotion, startTransition, transitionId]);
 
-  // Sync active flavour index upward so returning from /menu restores the exact flavour
-  useEffect(() => {
-    onFlavourChange?.(activeIndex);
-  }, [activeIndex, onFlavourChange]);
-
-  // Keyboard Left/Right navigation
+  // Keyboard Left/Right navigation (active only while hero is in view and menu book is closed)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (isKeyboardPaused || !isHeroVisible) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
       const target = event.target as HTMLElement | null;
@@ -520,7 +440,22 @@ export function HeroShowcase({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleNext, handlePrev]);
+  }, [handleNext, handlePrev, isHeroVisible, isKeyboardPaused]);
+
+  // Same-page anchor smooth scroll to the inline #menu book section (no route change or reload)
+  const handleExploreMenuClick = useCallback(
+    (event: React.MouseEvent<HTMLAnchorElement>) => {
+      event.preventDefault();
+      const menuSection = document.getElementById('menu');
+      if (menuSection) {
+        menuSection.scrollIntoView({
+          behavior: reducedMotion ? 'auto' : 'smooth',
+          block: 'start',
+        });
+      }
+    },
+    [reducedMotion]
+  );
 
   // Touch swipe left / right on hero stage
   const handleTouchStart = (event: React.TouchEvent<HTMLElement>) => {
@@ -565,24 +500,18 @@ export function HeroShowcase({
           : 'text-[clamp(3.55rem,8.0vw,8.5rem)]';
 
   return (
-    <div
-      ref={scrollTrackRef}
-      className={`relative w-full ${reducedMotion ? 'min-h-[100svh]' : 'min-h-[100svh] lg:min-h-[140svh]'}`}
-      style={{ backgroundColor: 'var(--theme-bg)' }}
+    <section
+      ref={heroRef}
+      id="home"
+      aria-label="Vinee Cakes — Featured Cakes Showcase"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className="relative flex min-h-[100svh] w-full max-w-full flex-col justify-between overflow-x-clip lg:min-h-[max(100svh,700px)]"
+      style={{
+        backgroundColor: 'var(--theme-bg)',
+        color: 'var(--theme-text)',
+      }}
     >
-      <main
-        ref={heroRef}
-        id="hero-showcase"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        className={`relative flex min-h-[100svh] w-full max-w-full flex-col justify-between overflow-x-clip ${
-          reducedMotion ? '' : 'lg:sticky lg:top-0 lg:h-[100svh] lg:min-h-[700px]'
-        }`}
-        style={{
-          backgroundColor: 'var(--theme-bg)',
-          color: 'var(--theme-text)',
-        }}
-      >
         {/* Accessible skip link for keyboard users */}
         <a
           href="#flavour-selector"
@@ -748,14 +677,14 @@ export function HeroShowcase({
                 </p>
 
                 <div data-hero-copy className="relative flex flex-col items-start gap-3">
-                  <button
-                    type="button"
-                    onClick={() => onOpenMenu?.()}
-                    className="hero-cta-btn button-sm sm:button-md inline-flex min-h-[46px] items-center gap-2.5 rounded-full px-6 py-3"
+                  <a
+                    href="#menu"
+                    onClick={handleExploreMenuClick}
+                    className="hero-cta-btn button-sm sm:button-md inline-flex min-h-[46px] items-center gap-2.5 rounded-full px-6 py-3 no-underline"
                   >
                     <BookOpenText size={18} weight="bold" aria-hidden="true" />
                     <span>Explore the Menu</span>
-                  </button>
+                  </a>
                 </div>
               </div>
 
@@ -860,7 +789,6 @@ export function HeroShowcase({
           selectorContainerRef={selectorContainerRef}
           activeButtonRef={activeSelectorBtnRef}
         />
-      </main>
-    </div>
+    </section>
   );
 }

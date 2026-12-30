@@ -1,79 +1,33 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  DEFAULT_FLAVOUR_INDEX,
-  FLAVOURS,
-  getFlavourIndexBySlug,
-  themeToCssVars,
-} from './data/flavours';
+import { useEffect, useState } from 'react';
 import { HeroShowcase } from './components/HeroShowcase';
 import { MenuBookExperience } from './components/MenuBookExperience';
 
-type AppRoute = 'home' | 'menu';
-
-function resolveRouteFromLocation(): AppRoute {
-  if (typeof window === 'undefined') return 'home';
-  const path = window.location.pathname.replace(/\/+$/, '');
-  return path === '/menu' ? 'menu' : 'home';
-}
-
-function resolveInitialFlavourIndex(): number {
-  if (typeof window === 'undefined') return DEFAULT_FLAVOUR_INDEX;
-  return getFlavourIndexBySlug(new URLSearchParams(window.location.search).get('flavour'));
-}
-
 export function App() {
-  const [route, setRoute] = useState<AppRoute>(resolveRouteFromLocation);
-  const [savedFlavourIndex, setSavedFlavourIndex] = useState<number>(resolveInitialFlavourIndex);
+  const [isBookOpen, setIsBookOpen] = useState<boolean>(false);
 
+  // If a visitor opens a deep link targeting #menu or legacy /menu, scroll smoothly to the inline menu section
   useEffect(() => {
-    const onPopState = () => {
-      setRoute(resolveRouteFromLocation());
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+    const path = window.location.pathname.replace(/\/+$/, '');
+    const hash = window.location.hash;
+    const params = new URLSearchParams(window.location.search);
+    const wantsMenu =
+      hash === '#menu' ||
+      path === '/menu' ||
+      params.get('open') === '1' ||
+      params.has('spread') ||
+      params.has('page');
 
-  // Keep root background & document title aligned with active view
-  useEffect(() => {
-    if (route === 'menu') {
-      document.documentElement.style.setProperty('--theme-bg', '#1f0e08');
-      document.title = 'Vini Cakes — The Cake Book';
-    } else {
-      const vars = themeToCssVars(FLAVOURS[savedFlavourIndex].theme);
-      const rootStyle = document.documentElement.style;
-      for (const [key, value] of Object.entries(vars)) {
-        rootStyle.setProperty(key, value);
-      }
-      document.title = 'Vinee Cakes — Red Velvet & Signature Flavours';
+    if (wantsMenu) {
+      const menuEl = document.getElementById('menu');
+      menuEl?.scrollIntoView({ behavior: 'auto', block: 'start' });
     }
-  }, [route, savedFlavourIndex]);
-
-  const handleOpenMenu = useCallback(() => {
-    if (typeof window !== 'undefined' && window.location.pathname !== '/menu') {
-      window.history.pushState({ route: 'menu' }, '', '/menu');
-    }
-    window.scrollTo({ top: 0, behavior: 'auto' });
-    setRoute('menu');
   }, []);
-
-  const handleBackToShowcase = useCallback(() => {
-    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
-      window.history.pushState({ route: 'home' }, '', '/');
-    }
-    window.scrollTo({ top: 0, behavior: 'auto' });
-    setRoute('home');
-  }, []);
-
-  if (route === 'menu') {
-    return <MenuBookExperience onBackToShowcase={handleBackToShowcase} />;
-  }
 
   return (
-    <HeroShowcase
-      initialFlavourIndex={savedFlavourIndex}
-      onFlavourChange={setSavedFlavourIndex}
-      onOpenMenu={handleOpenMenu}
-    />
+    <main className="relative w-full overflow-x-clip">
+      <HeroShowcase isKeyboardPaused={isBookOpen} />
+      <MenuBookExperience onBookOpenChange={setIsBookOpen} />
+    </main>
   );
 }
 

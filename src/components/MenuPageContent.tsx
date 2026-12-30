@@ -295,7 +295,11 @@ export function MenuPageContent({ page, side, onCloseBook }: MenuPageContentProp
                 {page.featuredPlates.map((plate) => (
                   <figure
                     key={plate.productId}
-                    className="flex items-center gap-3 rounded-xl border border-[#470e01]/10 bg-[#f4e9d5]/70 px-3 py-1.5"
+                    className={`flex items-center rounded-xl border border-[#470e01]/10 bg-[#f4e9d5]/70 px-3 py-2 ${
+                      page.featuredPlates && page.featuredPlates.length > 1
+                        ? 'flex-col gap-1.5 text-center sm:flex-row sm:gap-3 sm:text-left'
+                        : 'gap-3 text-left'
+                    }`}
                   >
                     <img
                       src={plate.image}
@@ -309,7 +313,7 @@ export function MenuPageContent({ page, side, onCloseBook }: MenuPageContentProp
                       }}
                     />
                     <figcaption className="min-w-0">
-                      <div className="truncate font-display text-sm font-bold text-[#3a1105]">
+                      <div className="font-display text-sm font-bold leading-tight text-[#3a1105]">
                         {plate.name}
                       </div>
                       <div className="mt-0.5 font-mono text-[11px] font-medium tabular-nums text-[#8a573b]">
