@@ -598,14 +598,24 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
     <section
       id="menu"
       aria-label="Vini Cakes — The Cake Book Interactive Menu"
-      className="book-studio-backdrop relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip border-t border-[#e5bd86]/18 text-[#faf3e6]"
+      className="book-studio-backdrop relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip border-t border-[#9d315c]/18 text-[#49172b]"
     >
-      {/* Restrained editorial transition shadow from the hero above */}
+      {/* Subtle architectural blush-to-rose colour-block panels behind the book */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16"
+        className="book-rose-colorblock-left pointer-events-none absolute inset-y-0 left-0 z-0 hidden w-[28%] lg:block"
+      />
+      <div
+        aria-hidden="true"
+        className="book-rose-colorblock-right pointer-events-none absolute inset-y-0 right-0 z-0 hidden w-[34%] lg:block"
+      />
+
+      {/* Restrained editorial transition glow from the hero above */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-14"
         style={{
-          background: 'linear-gradient(180deg, rgba(16, 5, 2, 0.45) 0%, transparent 100%)',
+          background: 'linear-gradient(180deg, rgba(157, 49, 92, 0.12) 0%, transparent 100%)',
         }}
       />
 
@@ -621,14 +631,14 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
             : `Open on ${BOOK_PAGES[mobilePageIndex].categoryTitle}, page ${BOOK_PAGES[mobilePageIndex].pageLabel} of 0${BOOK_PAGES.length}.`}
       </div>
 
-      {/* TOP TOOLBAR (Consistent outside the pages) */}
+      {/* TOP TOOLBAR (High-contrast berry & warm ivory pills over blush rose backdrop) */}
       <header className="relative z-40 mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 pt-5 pb-2 sm:px-8 sm:pt-6">
         <a
           href="#home"
           onClick={handleBackToTopClick}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#e5bd86]/24 bg-[#2e1309]/80 px-4 py-2 text-xs font-semibold tracking-[0.05em] text-[#faf3e6] no-underline backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-95 sm:text-sm"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#9d315c]/26 bg-[#fff5eb]/86 px-4 py-2 text-xs font-semibold tracking-[0.04em] text-[#49172b] no-underline shadow-sm backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#fffaf4] active:scale-95 sm:text-sm"
         >
-          <ArrowUp size={15} weight="bold" aria-hidden="true" />
+          <ArrowUp size={15} weight="bold" className="text-[#9d315c]" aria-hidden="true" />
           <span>Back to Cakes</span>
         </a>
 
@@ -636,7 +646,7 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
         {isBookOpen && (
           <nav
             aria-label="Jump to menu chapter"
-            className="hidden items-center gap-1 rounded-full border border-[#e5bd86]/22 bg-[#1c0b05]/80 p-1 backdrop-blur-md lg:flex"
+            className="hidden items-center gap-1 rounded-full border border-[#9d315c]/22 bg-[#fff5eb]/82 p-1 shadow-sm backdrop-blur-md lg:flex"
           >
             {CATEGORY_JUMPS.map((cat) => {
               const isActive = activeCategoryId === cat.categoryId;
@@ -648,11 +658,11 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                   aria-current={isActive ? 'page' : undefined}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-[0.02em] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 ${
                     isActive
-                      ? 'bg-[#faf3e6] text-[#361006] shadow-sm'
-                      : 'text-[#ead7bc]/85 hover:text-[#faf3e6]'
+                      ? 'bg-[#9d315c] text-[#fff5eb] shadow-sm'
+                      : 'text-[#49313a] hover:bg-[#f8dce7]/70 hover:text-[#49172b]'
                   }`}
                 >
-                  <span className={`font-mono text-[10px] ${isActive ? 'text-[#c44714]' : 'opacity-65'}`}>
+                  <span className={`font-mono text-[10px] ${isActive ? 'text-[#f4d5a3]' : 'text-[#9d315c]/80'}`}>
                     {cat.chapterNum}
                   </span>
                   <span>{cat.label}</span>
@@ -669,13 +679,13 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
               type="button"
               onClick={handleCloseBook}
               aria-label="Close the menu book"
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#e5bd86]/26 bg-[#2e1309]/85 px-4 py-2 text-xs font-semibold tracking-[0.05em] text-[#faf3e6] backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#49190a] active:scale-95 sm:text-sm"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#9d315c]/28 bg-[#49172b] px-4 py-2 text-xs font-semibold tracking-[0.04em] text-[#fff5eb] shadow-sm backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#6a1f3d] active:scale-95 sm:text-sm"
             >
               <X size={15} weight="bold" aria-hidden="true" />
               <span>Close Book</span>
             </button>
           ) : (
-            <span className="hidden font-mono text-xs uppercase tracking-[0.22em] text-[#e5bd86]/75 sm:inline">
+            <span className="hidden font-mono text-xs font-semibold uppercase tracking-[0.22em] text-[#7a2447] sm:inline">
               {VINI_MENU_META.coverTitle}
             </span>
           )}
@@ -696,10 +706,10 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                 type="button"
                 onClick={() => handleCategoryJump(cat.spreadIndex, cat.mobilePageIndex)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex-shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
+                className={`flex-shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold ${
                   isActive
-                    ? 'border-[#faf3e6] bg-[#faf3e6] text-[#361006]'
-                    : 'border-[#e5bd86]/22 bg-[#2b1108]/80 text-[#ead7bc]'
+                    ? 'border-[#9d315c] bg-[#9d315c] text-[#fff5eb]'
+                    : 'border-[#9d315c]/24 bg-[#fff5eb]/85 text-[#49172b]'
                 }`}
               >
                 {cat.shortLabel}
@@ -721,12 +731,12 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
               onClick={handlePrev}
               disabled={!canGoPrev}
               aria-label="Previous spread"
-              className={`mr-5 flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full border border-[#e5bd86]/28 bg-[#2e1309]/85 text-[#faf3e6] backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`mr-5 flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full border border-[#9d315c]/26 bg-[#fff5eb]/90 text-[#49172b] shadow-md backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 flippedCount === 0
                   ? 'pointer-events-none opacity-0'
                   : canGoPrev
-                    ? 'opacity-100 hover:scale-105 hover:bg-[#4a1a0b] active:scale-95'
-                    : 'cursor-not-allowed opacity-30'
+                    ? 'opacity-100 hover:scale-105 hover:bg-[#9d315c] hover:text-[#fff5eb] active:scale-95'
+                    : 'cursor-not-allowed opacity-35'
               }`}
             >
               <CaretLeft size={22} weight="bold" aria-hidden="true" />
@@ -734,14 +744,14 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
 
             {/* 3D Perspective Stage */}
             <div className="book-scene-perspective relative flex w-full max-w-[1140px] items-center justify-center">
-              {/* Soft Grounded Studio Table Contact Shadow */}
+              {/* Soft Grounded Rose-Tinted Studio Table Contact Shadow */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -bottom-6 left-1/2 h-16 -translate-x-1/2 rounded-full blur-2xl transition-all duration-700"
                 style={{
                   width: flippedCount === 0 ? '48%' : '94%',
                   background:
-                    'radial-gradient(ellipse at center, rgba(6, 1, 0, 0.88) 0%, rgba(18, 5, 1, 0.44) 58%, transparent 82%)',
+                    'radial-gradient(ellipse at center, rgba(84, 18, 46, 0.42) 0%, rgba(124, 34, 70, 0.2) 58%, transparent 82%)',
                 }}
               />
 
@@ -756,11 +766,11 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                   ref={assemblyRef}
                   className="book-preserve-3d relative mx-auto h-[min(736px,77vh)] min-h-[630px] w-full max-w-[1120px] will-change-transform"
                 >
-                  {/* Open Hardcover Outer Binding Board + Dynamic Stacked Page Edges */}
+                  {/* Open Rose-Berry Hardcover Outer Binding Board + Dynamic Stacked Page Edges */}
                   <div
                     ref={openBoardRef}
                     aria-hidden="true"
-                    className="pointer-events-none absolute -inset-[10px] rounded-[16px] bg-gradient-to-b from-[#49190a] via-[#320f05] to-[#200802] shadow-[0_32px_68px_rgba(4,1,0,0.74)]"
+                    className="pointer-events-none absolute -inset-[10px] rounded-[16px] bg-gradient-to-b from-[#b84b79] via-[#932e58] to-[#742043] shadow-[0_28px_60px_rgba(84,18,46,0.38)]"
                     style={{ transform: 'translateZ(-10px)' }}
                   >
                     {/* Center spine trough */}
@@ -768,7 +778,7 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                       className="absolute inset-y-0 left-1/2 w-7 -translate-x-1/2"
                       style={{
                         background:
-                          'linear-gradient(90deg, rgba(14,3,0,0.52) 0%, rgba(82,28,12,0.74) 50%, rgba(14,3,0,0.52) 100%)',
+                          'linear-gradient(90deg, rgba(74,16,40,0.45) 0%, rgba(196,94,138,0.68) 50%, rgba(74,16,40,0.45) 100%)',
                       }}
                     />
                     {/* Dynamic Left & Right Stacked Paper Edge Thickness */}
@@ -792,10 +802,10 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                             onClick={() => handleCategoryJump(cat.spreadIndex, cat.mobilePageIndex)}
                             title={`Jump to ${cat.label}`}
                             aria-label={`Jump to ${cat.label}`}
-                            className={`flex h-16 w-[28px] items-center justify-center rounded-r-[7px] border border-l-0 border-[#470e01]/25 font-mono text-[9px] font-bold uppercase tracking-[0.14em] shadow-md transition-transform duration-300 [writing-mode:vertical-rl] ${
+                            className={`flex h-16 w-[28px] items-center justify-center rounded-r-[7px] border border-l-0 border-[#9d315c]/28 font-mono text-[9px] font-bold uppercase tracking-[0.14em] shadow-md transition-transform duration-300 [writing-mode:vertical-rl] ${
                               isActive
-                                ? 'translate-x-[3px] bg-[#e85b23] text-[#fff8f0]'
-                                : 'bg-[#f1e4cd] text-[#5e2d15] hover:translate-x-[2px] hover:bg-[#faf3e6]'
+                                ? 'translate-x-[3px] bg-[#9d315c] text-[#fff5eb]'
+                                : 'bg-[#fff5eb] text-[#6d2040] hover:translate-x-[2px] hover:bg-[#f8dce7]'
                             }`}
                           >
                             {cat.shortLabel}
@@ -805,7 +815,7 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                     </div>
                   </div>
 
-                  {/* Closed-Book 3D Physical Depth (Left Spine + Thick Sculpted Cream Page Blocks) */}
+                  {/* Closed-Book 3D Physical Depth (Rose-Berry Spine + Sculpted Ivory Page Blocks) */}
                   <div
                     ref={closedExtrasRef}
                     aria-hidden="true"
@@ -813,26 +823,26 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                   >
                     {/* Back cover board behind closed page block */}
                     <div
-                      className="absolute inset-0 rounded-r-[14px] rounded-l-[3px] bg-[#1c0702]"
+                      className="absolute inset-0 rounded-r-[14px] rounded-l-[3px] bg-[#742043]"
                       style={{
                         transform: 'translateZ(-24px) translateX(3px) translateY(3px)',
-                        boxShadow: '26px 34px 56px rgba(4, 1, 0, 0.8)',
+                        boxShadow: '22px 28px 48px rgba(84, 18, 46, 0.42)',
                       }}
                     />
-                    {/* Curved 3D Left Cocoa Spine */}
+                    {/* Curved 3D Left Rose-Berry Spine */}
                     <div
                       className="absolute inset-y-0 left-0 w-[30px] origin-left rounded-l-[3px]"
                       style={{
                         transform: 'translateZ(6px) rotateY(-90deg)',
                         background:
-                          'linear-gradient(90deg, #1b0601 0%, #3d1408 44%, #5c2210 68%, #230902 100%)',
-                        boxShadow: 'inset 0 0 8px rgba(0,0,0,0.65)',
+                          'linear-gradient(90deg, #681c3b 0%, #9d315c 44%, #c65d88 68%, #772144 100%)',
+                        boxShadow: 'inset 0 0 8px rgba(58,12,32,0.45)',
                       }}
                     >
-                      <span className="absolute inset-x-1 top-[18%] h-[2px] bg-[#e5bd86]/40" />
-                      <span className="absolute inset-x-1 top-[21%] h-[1px] bg-[#120300]/70" />
-                      <span className="absolute inset-x-1 bottom-[18%] h-[2px] bg-[#e5bd86]/40" />
-                      <span className="absolute inset-x-1 bottom-[21%] h-[1px] bg-[#120300]/70" />
+                      <span className="absolute inset-x-1 top-[18%] h-[2px] bg-[#f2d6a6]/75" />
+                      <span className="absolute inset-x-1 top-[21%] h-[1px] bg-[#5a1431]/55" />
+                      <span className="absolute inset-x-1 bottom-[18%] h-[2px] bg-[#f2d6a6]/75" />
+                      <span className="absolute inset-x-1 bottom-[21%] h-[1px] bg-[#5a1431]/55" />
                     </div>
                     {/* Thick Cream Page Block on Right Side */}
                     <div
@@ -1142,30 +1152,30 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
               onClick={handleNext}
               disabled={!canGoNext}
               aria-label="Next spread"
-              className={`ml-9 flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full border border-[#e5bd86]/28 bg-[#2e1309]/85 text-[#faf3e6] backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`ml-9 flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full border border-[#9d315c]/26 bg-[#fff5eb]/90 text-[#49172b] shadow-md backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 flippedCount === 0
                   ? 'pointer-events-none opacity-0'
                   : canGoNext
-                    ? 'opacity-100 hover:scale-105 hover:bg-[#4a1a0b] active:scale-95'
-                    : 'cursor-not-allowed opacity-30'
+                    ? 'opacity-100 hover:scale-105 hover:bg-[#9d315c] hover:text-[#fff5eb] active:scale-95'
+                    : 'cursor-not-allowed opacity-35'
               }`}
             >
               <CaretRight size={22} weight="bold" aria-hidden="true" />
             </button>
           </div>
 
-          {/* Primary Open CTA directly below closed hardcover on desktop */}
+          {/* Primary Open CTA directly below closed pink hardcover on desktop */}
           {flippedCount === 0 && (
             <div className="mt-5 flex flex-col items-center gap-2">
               <button
                 type="button"
                 onClick={handleOpenBook}
-                className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#faf3e6] px-7 py-3 text-base font-semibold tracking-[0.01em] text-[#361006] shadow-[0_16px_34px_-10px_rgba(6,1,0,0.8)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#fff9ef] active:scale-95"
+                className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#49172b] px-7 py-3 text-base font-semibold tracking-[0.01em] text-[#fff5eb] shadow-[0_16px_32px_-10px_rgba(73,23,43,0.45)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#6a1f3d] active:scale-95"
               >
-                <BookOpenText size={19} weight="bold" className="text-[#c94714]" aria-hidden="true" />
+                <BookOpenText size={19} weight="bold" className="text-[#f2d6a6]" aria-hidden="true" />
                 <span>Open the Menu</span>
               </button>
-              <p className="font-mono text-[11px] tracking-[0.12em] text-[#e5bd86]/75">
+              <p className="font-mono text-[11px] font-medium tracking-[0.12em] text-[#6d2744]">
                 4 chapters · 37 handcrafted selections
               </p>
             </div>
@@ -1186,7 +1196,7 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                   className="pointer-events-none absolute -bottom-2 left-1/2 h-12 w-[82%] -translate-x-1/2 rounded-full blur-2xl"
                   style={{
                     background:
-                      'radial-gradient(ellipse at center, rgba(6, 1, 0, 0.88) 0%, rgba(16, 4, 1, 0.45) 56%, transparent 80%)',
+                      'radial-gradient(ellipse at center, rgba(84, 18, 46, 0.42) 0%, rgba(124, 34, 70, 0.18) 56%, transparent 80%)',
                   }}
                 />
                 <div
@@ -1205,7 +1215,7 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                 >
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 rounded-r-[14px] rounded-l-[3px] bg-[#1c0702]"
+                    className="absolute inset-0 rounded-r-[14px] rounded-l-[3px] bg-[#742043]"
                     style={{ transform: 'translateZ(-22px) translateX(3px) translateY(3px)' }}
                   />
                   <div
@@ -1214,7 +1224,7 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                     style={{
                       transform: 'rotateY(-90deg)',
                       background:
-                        'linear-gradient(90deg, #1b0601 0%, #3d1408 44%, #57200e 68%, #230902 100%)',
+                        'linear-gradient(90deg, #681c3b 0%, #9d315c 44%, #c65d88 68%, #772144 100%)',
                     }}
                   />
                   <div
@@ -1232,12 +1242,12 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                 <button
                   type="button"
                   onClick={handleOpenBook}
-                  className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#faf3e6] px-7 py-3 text-sm font-semibold text-[#361006] shadow-[0_16px_34px_-10px_rgba(6,1,0,0.8)] active:scale-95"
+                  className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#49172b] px-7 py-3 text-sm font-semibold text-[#fff5eb] shadow-[0_16px_30px_-10px_rgba(73,23,43,0.45)] active:scale-95"
                 >
-                  <BookOpenText size={18} weight="bold" className="text-[#c94714]" aria-hidden="true" />
+                  <BookOpenText size={18} weight="bold" className="text-[#f2d6a6]" aria-hidden="true" />
                   <span>Open the Menu</span>
                 </button>
-                <p className="font-mono text-[11px] tracking-[0.12em] text-[#e5bd86]/75">
+                <p className="font-mono text-[11px] font-medium tracking-[0.12em] text-[#6d2744]">
                   4 chapters · 37 handcrafted selections
                 </p>
               </div>
@@ -1248,7 +1258,7 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
               onTouchEnd={handleTouchEnd}
               className="book-scene-perspective relative mx-auto flex w-full max-w-[460px] flex-1 flex-col items-center justify-center"
             >
-              <div className="book-preserve-3d relative w-full rounded-[12px] bg-[#320f05] p-[6px] shadow-[0_24px_48px_rgba(4,1,0,0.72)]">
+              <div className="book-preserve-3d relative w-full rounded-[12px] bg-[#932e58] p-[6px] shadow-[0_24px_48px_rgba(84,18,46,0.34)]">
                 {/* Stacked cream page block along right margin */}
                 <div
                   aria-hidden="true"
@@ -1280,7 +1290,7 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                       style={{
                         opacity: 0,
                         background:
-                          'linear-gradient(90deg, rgba(24,6,1,0.5) 0%, rgba(255,250,240,0.14) 50%, rgba(24,6,1,0.34) 100%)',
+                          'linear-gradient(90deg, rgba(73,23,43,0.42) 0%, rgba(255,250,245,0.14) 50%, rgba(73,23,43,0.28) 100%)',
                       }}
                     />
                   </div>
@@ -1300,23 +1310,23 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
               onClick={handlePrev}
               disabled={!canGoPrev}
               aria-label="Previous page"
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#e5bd86]/25 bg-[#2e1309]/85 px-4 py-2 text-xs font-semibold text-[#faf3e6] lg:invisible ${
-                canGoPrev ? 'opacity-100 active:scale-95' : 'cursor-not-allowed opacity-30'
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#9d315c]/26 bg-[#fff5eb]/90 px-4 py-2 text-xs font-semibold text-[#49172b] shadow-sm lg:invisible ${
+                canGoPrev ? 'opacity-100 active:scale-95' : 'cursor-not-allowed opacity-35'
               }`}
             >
               <CaretLeft size={16} weight="bold" aria-hidden="true" />
               <span>Prev</span>
             </button>
 
-            <div className="mx-auto flex items-center gap-3 rounded-full border border-[#e5bd86]/20 bg-[#1c0b05]/80 px-4 py-2 backdrop-blur-md">
-              <BookOpen size={15} weight="bold" className="text-[#e85b23]" aria-hidden="true" />
-              <span className="font-mono text-xs font-medium tabular-nums tracking-[0.06em] text-[#faf3e6]">
+            <div className="mx-auto flex items-center gap-3 rounded-full border border-[#9d315c]/22 bg-[#fff5eb]/88 px-4 py-2 shadow-sm backdrop-blur-md">
+              <BookOpen size={15} weight="bold" className="text-[#9d315c]" aria-hidden="true" />
+              <span className="font-mono text-xs font-semibold tabular-nums tracking-[0.06em] text-[#49172b]">
                 {isDesktop
                   ? `Pages ${activeSpread.leftPage.pageLabel}–${activeSpread.rightPage.pageLabel} / 0${BOOK_PAGES.length}`
                   : `Page ${BOOK_PAGES[mobilePageIndex].pageLabel} / 0${BOOK_PAGES.length}`}
               </span>
-              <span className="hidden h-3 w-[1px] bg-[#e5bd86]/25 sm:inline-block" aria-hidden="true" />
-              <span className="hidden text-xs font-medium text-[#ead7bc]/90 sm:inline">
+              <span className="hidden h-3 w-[1px] bg-[#9d315c]/25 sm:inline-block" aria-hidden="true" />
+              <span className="hidden text-xs font-medium text-[#6d2744] sm:inline">
                 {isDesktop ? activeSpread.categoryTitle : BOOK_PAGES[mobilePageIndex].categoryTitle}
               </span>
             </div>
@@ -1326,8 +1336,8 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
               onClick={handleNext}
               disabled={!canGoNext}
               aria-label="Next page"
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#e5bd86]/25 bg-[#2e1309]/85 px-4 py-2 text-xs font-semibold text-[#faf3e6] lg:invisible ${
-                canGoNext ? 'opacity-100 active:scale-95' : 'cursor-not-allowed opacity-30'
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#9d315c]/26 bg-[#fff5eb]/90 px-4 py-2 text-xs font-semibold text-[#49172b] shadow-sm lg:invisible ${
+                canGoNext ? 'opacity-100 active:scale-95' : 'cursor-not-allowed opacity-35'
               }`}
             >
               <span>Next</span>
@@ -1336,7 +1346,7 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
           </>
         ) : (
           <div className="mx-auto text-center">
-            <span className="font-mono text-[11px] tracking-[0.14em] text-[#e5bd86]/70">
+            <span className="font-mono text-[11px] font-medium tracking-[0.14em] text-[#6d2744]">
               {VINI_MENU_META.brandName} · {VINI_MENU_META.tagline}
             </span>
           </div>

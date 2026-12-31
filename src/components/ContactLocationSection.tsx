@@ -14,6 +14,23 @@ export function ContactLocationSection({
   const [shouldLoadMap, setShouldLoadMap] = useState<boolean>(false);
   const [mapLoaded, setMapLoaded] = useState<boolean>(false);
   const [mapError, setMapError] = useState<boolean>(false);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+
+  useEffect(() => {
+    const goOffline = () => setIsOffline(true);
+    const goOnline = () => {
+      setIsOffline(false);
+      setMapError(false);
+    };
+    window.addEventListener('offline', goOffline);
+    window.addEventListener('online', goOnline);
+    return () => {
+      window.removeEventListener('offline', goOffline);
+      window.removeEventListener('online', goOnline);
+    };
+  }, []);
 
   // Lazy-mount the Google Maps iframe only when the visitor scrolls near the contact section
   useEffect(() => {
@@ -53,7 +70,7 @@ export function ContactLocationSection({
       className="relative w-full overflow-x-clip border-t border-[#e5bd86]/18 text-[#faf3e6]"
       style={{
         background:
-          'radial-gradient(ellipse 74% 60% at 18% 18%, rgba(114, 22, 44, 0.34) 0%, transparent 62%), radial-gradient(ellipse 65% 55% at 86% 78%, rgba(124, 58, 26, 0.24) 0%, transparent 64%), linear-gradient(180deg, #210f09 0%, #2a0a12 52%, #19060a 100%)',
+          'radial-gradient(ellipse 74% 60% at 18% 18%, rgba(157, 49, 92, 0.42) 0%, transparent 62%), radial-gradient(ellipse 65% 55% at 86% 78%, rgba(216, 93, 145, 0.24) 0%, transparent 64%), linear-gradient(180deg, #3c1223 0%, #4a152a 50%, #2c0b18 100%)',
       }}
     >
       {/* Subtle tactile paper grain */}
@@ -68,8 +85,8 @@ export function ContactLocationSection({
               {/* Eyebrow + Brand Mark */}
               <div className="mb-5 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2.5">
-                  <span className="h-[2px] w-7 rounded-full bg-[#e85b23]" aria-hidden="true" />
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f2cd89]">
+                  <span className="h-[2px] w-7 rounded-full bg-[#e887b0]" aria-hidden="true" />
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f5d5a0]">
                     Visit &amp; Enquire
                   </span>
                 </div>
@@ -114,7 +131,7 @@ export function ContactLocationSection({
                       Shop Address
                     </p>
                     <address className="mt-1.5 text-sm leading-relaxed font-normal text-[#fff3e6]/92 sm:text-[15px]">
-                      {contact.address}.
+                      {contact.fullAddress}
                     </address>
                   </div>
                 </div>
@@ -169,8 +186,8 @@ export function ContactLocationSection({
           <div className="flex flex-col overflow-hidden rounded-[24px] border border-[#e7c482]/22 bg-[#230b10]/85 shadow-[0_26px_60px_-18px_rgba(8,1,3,0.72)]">
             {/* Map Viewport Container */}
             <div className="relative min-h-[320px] flex-1 bg-[#2a1116] sm:min-h-[380px] lg:min-h-[420px]">
-              {/* Polished Fallback / Loading Address Card (always visible if embed fails or before lazy load) */}
-              {(!shouldLoadMap || !mapLoaded || mapError) && (
+              {/* Polished Fallback / Loading Address Card (visible before lazy load, offline, or on embed failure) */}
+              {(!shouldLoadMap || !mapLoaded || mapError || isOffline) && (
                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center p-6 text-center sm:p-8">
                   <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[#e7c482]/32 bg-[#470e1a]/80 text-[#f5d897]">
                     <MapPin size={26} weight="fill" aria-hidden="true" />
@@ -179,7 +196,7 @@ export function ContactLocationSection({
                     {contact.shopName}
                   </p>
                   <p className="mt-2 max-w-[40ch] text-sm leading-relaxed text-[#ecd6c4]/85">
-                    {contact.address}
+                    {contact.fullAddress}
                   </p>
                   <a
                     href={contact.googleMapsDirectionsHref}
@@ -194,7 +211,7 @@ export function ContactLocationSection({
               )}
 
               {/* Lazy-loaded Google Maps Embed */}
-              {shouldLoadMap && !mapError && (
+              {shouldLoadMap && !mapError && !isOffline && (
                 <iframe
                   src={contact.googleMapsEmbedSrc}
                   title={contact.googleMapsTitle}
@@ -233,7 +250,7 @@ export function ContactLocationSection({
         {/* Clean Restrained Footer Strip */}
         <footer className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-[#e7c482]/14 pt-6 text-xs text-[#e5cfb8]/72 sm:flex-row">
           <p className="text-center sm:text-left">
-            {contact.shopName} · {contact.tagline}
+            {contact.brandName} · {contact.shopName} · {contact.tagline}
           </p>
           <a
             href="#home"

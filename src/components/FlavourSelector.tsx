@@ -147,7 +147,7 @@ export function FlavourSelector({
           <div
             ref={trackRef}
             role="tablist"
-            aria-label="Select a Vinee Cakes flavour"
+            aria-label="Select a Vini Cakes flavour"
             className="relative flex w-max items-center gap-1"
           >
             {/* GPU-accelerated sliding accent indicator */}
@@ -184,7 +184,7 @@ export function FlavourSelector({
                     onClick={() => onSelect(index)}
                     onMouseEnter={() => onWarmAsset?.(index)}
                     onFocus={() => onWarmAsset?.(index)}
-                    className="selector-item-btn relative flex min-h-[38px] items-center gap-2 whitespace-nowrap rounded-full py-1.5 pr-3.5 pl-2 sm:py-2 sm:pr-4 sm:pl-2.5"
+                    className="selector-item-btn relative flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full py-1.5 pr-3.5 pl-2 sm:py-2 sm:pr-4 sm:pl-2.5"
                     style={{
                       color: isActive
                         ? 'var(--theme-selector-active-text)'

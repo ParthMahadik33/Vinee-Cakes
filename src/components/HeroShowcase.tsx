@@ -503,7 +503,7 @@ export function HeroShowcase({ isKeyboardPaused = false }: HeroShowcaseProps = {
     <section
       ref={heroRef}
       id="home"
-      aria-label="Vinee Cakes — Featured Cakes Showcase"
+      aria-label="Vini Cakes — Featured Cakes Showcase"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       className="relative flex min-h-[100svh] w-full max-w-full flex-col justify-between overflow-x-clip lg:min-h-[max(100svh,700px)]"

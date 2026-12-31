@@ -14,7 +14,7 @@ export function FloatingWhatsAppButton({
 }: FloatingWhatsAppButtonProps) {
   return (
     <div
-      className="fixed right-3.5 bottom-[78px] z-[60] sm:right-6 sm:bottom-6"
+      className="fixed right-3.5 bottom-[84px] z-[60] sm:right-5 sm:bottom-[98px] lg:right-6 lg:bottom-6"
       style={{
         paddingBottom: 'env(safe-area-inset-bottom)',
       }}

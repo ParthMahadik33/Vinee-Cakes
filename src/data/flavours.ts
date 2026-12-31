@@ -114,7 +114,7 @@ export const FLAVOURS: readonly FlavourItem[] = [
     description: 'Rich red sponge layered with smooth cream cheese frosting.',
     image: '/images/cakes/red-velvet.webp',
     thumb: '/images/cakes/thumbs/red-velvet.webp',
-    alt: 'Vinee Cakes Red Velvet cake with crimson sponge layers, cream cheese frosting swirls, and red velvet crumbs',
+    alt: 'Vini Cakes Red Velvet cake with crimson sponge layers, cream cheese frosting swirls, and red velvet crumbs',
     isPlaceholder: false,
     productLayout: {
       scale: 1.0,
@@ -167,7 +167,7 @@ export const FLAVOURS: readonly FlavourItem[] = [
     description: 'Deep chocolate sponge enveloped in glossy hand finished truffle ganache.',
     image: '/images/cakes/chocolate-truffle.webp',
     thumb: '/images/cakes/thumbs/chocolate-truffle.webp',
-    alt: 'Vinee Cakes Chocolate Truffle cake coated in mirror glossy dark ganache with sculpted chocolate curls and cocoa truffles',
+    alt: 'Vini Cakes Chocolate Truffle cake coated in mirror glossy dark ganache with sculpted chocolate curls and cocoa truffles',
     isPlaceholder: false,
     productLayout: {
       scale: 0.97,
@@ -221,7 +221,7 @@ export const FLAVOURS: readonly FlavourItem[] = [
     description: 'Sunlit golden sponge layered with vibrant ripe mango cream and silky glaze.',
     image: '/images/cakes/mango.webp',
     thumb: '/images/cakes/thumbs/mango.webp',
-    alt: 'Vinee Cakes Mango cake layered with mango cream, golden glaze drips, fresh mango cubes, and mint leaves',
+    alt: 'Vini Cakes Mango cake layered with mango cream, golden glaze drips, fresh mango cubes, and mint leaves',
     isPlaceholder: false,
     productLayout: {
       scale: 0.98,
@@ -274,7 +274,7 @@ export const FLAVOURS: readonly FlavourItem[] = [
     description: 'Airy sponge paired with bright golden pineapple layers and light whipped cream.',
     image: '/images/cakes/pineapple.webp',
     thumb: '/images/cakes/thumbs/pineapple.webp',
-    alt: 'Vinee Cakes Pineapple cake frosted in light vanilla cream with golden glaze drips, fanned pineapple wedges, and green leaf tips',
+    alt: 'Vini Cakes Pineapple cake frosted in light vanilla cream with golden glaze drips, fanned pineapple wedges, and green leaf tips',
     isPlaceholder: false,
     productLayout: {
       scale: 0.97,
@@ -327,7 +327,7 @@ export const FLAVOURS: readonly FlavourItem[] = [
     description: 'Tender sponge layered with fresh strawberry compote and airy blush cream.',
     image: '/images/cakes/strawberry-cake.webp',
     thumb: '/images/cakes/thumbs/strawberry-cake.webp',
-    alt: 'Vinee Cakes Strawberry Cake frosted in blush buttercream with ruby compote drips, piped swirls, and fresh halved strawberries',
+    alt: 'Vini Cakes Strawberry Cake frosted in blush buttercream with ruby compote drips, piped swirls, and fresh halved strawberries',
     isPlaceholder: false,
     productLayout: {
       scale: 0.97,
@@ -380,7 +380,7 @@ export const FLAVOURS: readonly FlavourItem[] = [
     description: 'Delicate sponge swirled with sweet blueberry reduction and velvety lavender cream.',
     image: '/images/cakes/blueberry.webp',
     thumb: '/images/cakes/thumbs/blueberry.webp',
-    alt: 'Vinee Cakes Blueberry cake coated in lavender buttercream with glossy dark blueberry compote drips and fresh bloomed blueberries',
+    alt: 'Vini Cakes Blueberry cake coated in lavender buttercream with glossy dark blueberry compote drips and fresh bloomed blueberries',
     isPlaceholder: false,
     productLayout: {
       scale: 0.97,
@@ -433,7 +433,7 @@ export const FLAVOURS: readonly FlavourItem[] = [
     description: 'Sculpted tiered sponge finished in luminous ivory buttercream and delicate floral touches.',
     image: '/images/cakes/wedding-cake.webp',
     thumb: '/images/cakes/thumbs/wedding-cake.webp',
-    alt: 'Vinee Cakes three tier Wedding Cake in warm ivory buttercream with subtle gold leaf accents, ivory garden roses, and sage eucalyptus',
+    alt: 'Vini Cakes three tier Wedding Cake in warm ivory buttercream with subtle gold leaf accents, ivory garden roses, and sage eucalyptus',
     isPlaceholder: false,
     productLayout: {
       scale: 1.07,
@@ -478,7 +478,12 @@ export const FLAVOURS: readonly FlavourItem[] = [
   },
 ] as const;
 
-export const DEFAULT_FLAVOUR_INDEX = 0;
+export const DEFAULT_FLAVOUR_ID: FlavourSlug = 'strawberry-cake';
+
+export const DEFAULT_FLAVOUR_INDEX = Math.max(
+  0,
+  FLAVOURS.findIndex((f) => f.id === DEFAULT_FLAVOUR_ID)
+);
 
 export function getWrappedIndex(index: number, total: number = FLAVOURS.length): number {
   return ((index % total) + total) % total;

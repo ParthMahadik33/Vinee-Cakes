@@ -8,31 +8,31 @@
 }
 
 :root {
-  /* Initial Red Velvet tokens so first paint opens seamlessly without flash */
-  --theme-bg: #470917;
-  --theme-tonal-block: rgba(18, 2, 6, 0.28);
-  --theme-vignette: rgba(18, 2, 6, 0.72);
-  --theme-block-shape: #7F152B;
-  --theme-spot-mid: rgba(132, 22, 46, 0.62);
-  --theme-spot-core: rgba(176, 42, 66, 0.34);
-  --theme-surface: #6A1224;
-  --theme-accent: #E98D9A;
-  --theme-text: #FFF4EB;
-  --theme-text-muted: rgba(255, 244, 235, 0.86);
-  --theme-display: #FFF3E8;
-  --theme-eyebrow: #F4A6B0;
-  --theme-rim: rgba(255, 218, 194, 0.28);
-  --theme-contact-bounce: rgba(24, 3, 8, 0.38);
-  --theme-cake-shadow: rgba(16, 1, 5, 0.78);
-  --theme-cake-shadow-deep: rgba(10, 0, 3, 0.92);
-  --theme-border: rgba(255, 244, 235, 0.18);
-  --theme-control-bg: rgba(71, 9, 23, 0.72);
-  --theme-control-hover-bg: rgba(124, 20, 42, 0.94);
-  --theme-btn-bg: #FFF4EB;
-  --theme-btn-text: #470917;
-  --theme-selector-track: rgba(22, 2, 8, 0.66);
-  --theme-selector-active-bg: #FFF4EB;
-  --theme-selector-active-text: #470917;
+  /* Initial Strawberry Cake tokens so first paint opens seamlessly on 05 / 07 without any flash */
+  --theme-bg: #E89AB2;
+  --theme-tonal-block: rgba(176, 68, 104, 0.25);
+  --theme-vignette: rgba(116, 30, 60, 0.36);
+  --theme-block-shape: #FBD5E1;
+  --theme-spot-mid: rgba(253, 224, 234, 0.74);
+  --theme-spot-core: rgba(255, 244, 248, 0.48);
+  --theme-surface: #F0B2C5;
+  --theme-accent: #A81E46;
+  --theme-text: #4A1428;
+  --theme-text-muted: rgba(74, 20, 40, 0.86);
+  --theme-display: #4A1428;
+  --theme-eyebrow: #7A1538;
+  --theme-rim: rgba(255, 236, 242, 0.44);
+  --theme-contact-bounce: rgba(82, 16, 40, 0.32);
+  --theme-cake-shadow: rgba(82, 16, 40, 0.42);
+  --theme-cake-shadow-deep: rgba(56, 10, 26, 0.64);
+  --theme-border: rgba(74, 20, 40, 0.17);
+  --theme-control-bg: rgba(255, 246, 249, 0.70);
+  --theme-control-hover-bg: rgba(255, 246, 249, 0.96);
+  --theme-btn-bg: #4A1428;
+  --theme-btn-text: #FFF5F8;
+  --theme-selector-track: rgba(74, 20, 40, 0.13);
+  --theme-selector-active-bg: #4A1428;
+  --theme-selector-active-text: #FFF5F8;
 }
 
 @layer base {
@@ -289,16 +289,24 @@
 }
 
 /* ==========================================================================
-   Vini Cakes — Interactive 3D Hardcover Menu Book Surfaces & Lighting
+   Vini Cakes — Pink Storefront Patisserie Menu Book Environment & Surfaces
    ========================================================================== */
 
-/* Warm editorial patisserie studio table backdrop (connects softly from deep hero without black void) */
+/* Blush-to-rose studio environment matching Vini Cakes storefront branding */
 .book-studio-backdrop {
-  background-color: #28150e;
+  background-color: #f6dce7;
   background-image:
-    radial-gradient(ellipse 72% 62% at 50% 48%, rgba(122, 62, 34, 0.44) 0%, rgba(56, 25, 14, 0.38) 52%, rgba(22, 9, 5, 0.94) 100%),
-    radial-gradient(ellipse 56% 42% at 50% 18%, rgba(235, 186, 132, 0.12) 0%, transparent 65%),
-    radial-gradient(circle at 82% 84%, rgba(232, 91, 35, 0.1) 0%, transparent 50%);
+    radial-gradient(ellipse 68% 58% at 50% 48%, rgba(255, 247, 250, 0.74) 0%, rgba(243, 195, 213, 0.44) 52%, rgba(216, 118, 158, 0.32) 100%),
+    linear-gradient(112deg, rgba(248, 220, 231, 0.92) 0%, rgba(243, 195, 213, 0.72) 48%, rgba(239, 168, 194, 0.78) 100%);
+}
+
+/* Subtle geometric rose colour-block depth panels behind the menu book */
+.book-rose-colorblock-left {
+  background: linear-gradient(180deg, rgba(239, 168, 194, 0.28) 0%, rgba(216, 93, 145, 0.12) 100%);
+}
+
+.book-rose-colorblock-right {
+  background: linear-gradient(180deg, rgba(216, 93, 145, 0.16) 0%, rgba(157, 49, 92, 0.18) 100%);
 }
 
 .book-scene-perspective {
@@ -315,16 +323,16 @@
   -webkit-backface-visibility: hidden;
 }
 
-/* Rich cloth/leather-bound cocoa hardcover */
+/* Refined rose-berry cloth hardcover with champagne-gold poise */
 .book-cover-surface {
   background:
-    radial-gradient(circle at 26% 18%, rgba(242, 190, 132, 0.17) 0%, transparent 48%),
-    radial-gradient(circle at 82% 86%, rgba(12, 3, 1, 0.56) 0%, transparent 56%),
-    linear-gradient(148deg, #4f1a0b 0%, #3a1207 48%, #260a03 100%);
+    radial-gradient(circle at 26% 18%, rgba(255, 236, 243, 0.22) 0%, transparent 48%),
+    radial-gradient(circle at 82% 86%, rgba(84, 18, 46, 0.44) 0%, transparent 56%),
+    linear-gradient(148deg, #d66f9a 0%, #b84b79 48%, #932e58 100%);
   box-shadow:
-    inset 1px 1px 0 rgba(255, 224, 188, 0.18),
-    inset -2px -2px 6px rgba(10, 2, 0, 0.62),
-    inset 18px 0 24px -10px rgba(14, 3, 0, 0.62);
+    inset 1px 1px 0 rgba(255, 240, 245, 0.34),
+    inset -2px -2px 6px rgba(74, 16, 40, 0.45),
+    inset 18px 0 24px -10px rgba(74, 16, 40, 0.5);
 }
 
 /* Woven bookcloth micro-grain for physical hardcover tactility */
@@ -332,15 +340,15 @@
   background-image:
     repeating-linear-gradient(
       0deg,
-      rgba(255, 232, 206, 0.025) 0px,
-      rgba(255, 232, 206, 0.025) 1px,
+      rgba(255, 244, 248, 0.04) 0px,
+      rgba(255, 244, 248, 0.04) 1px,
       transparent 1px,
       transparent 3px
     ),
     repeating-linear-gradient(
       90deg,
-      rgba(0, 0, 0, 0.04) 0px,
-      rgba(0, 0, 0, 0.04) 1px,
+      rgba(74, 16, 40, 0.045) 0px,
+      rgba(74, 16, 40, 0.045) 1px,
       transparent 1px,
       transparent 3px
     );
@@ -348,44 +356,44 @@
 
 /* Warm ivory editorial paper stock */
 .book-paper-surface {
-  background-color: #fbf5e9;
+  background-color: #fff7ee;
   background-image:
-    radial-gradient(ellipse 90% 88% at 50% 48%, rgba(255, 253, 248, 0.8) 0%, rgba(241, 227, 202, 0.44) 100%);
+    radial-gradient(ellipse 90% 88% at 50% 48%, rgba(255, 253, 249, 0.85) 0%, rgba(247, 233, 220, 0.42) 100%);
 }
 
 .book-paper-grain {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.34'/%3E%3C/svg%3E");
-  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.3'/%3E%3C/svg%3E");
+  opacity: 0.04;
 }
 
 /* Realistic curved page shading + subtle specular highlight near the central binding gutter */
 .book-gutter-left {
   background: linear-gradient(
     90deg,
-    rgba(71, 14, 1, 0.04) 0%,
+    rgba(110, 31, 64, 0.03) 0%,
     transparent 6%,
     transparent 78%,
-    rgba(255, 252, 245, 0.24) 86%,
-    rgba(64, 24, 10, 0.09) 94%,
-    rgba(36, 10, 3, 0.24) 100%
+    rgba(255, 252, 248, 0.28) 86%,
+    rgba(110, 31, 64, 0.08) 94%,
+    rgba(73, 23, 43, 0.2) 100%
   );
 }
 
 .book-gutter-right {
   background: linear-gradient(
     90deg,
-    rgba(36, 10, 3, 0.24) 0%,
-    rgba(64, 24, 10, 0.09) 6%,
-    rgba(255, 252, 245, 0.24) 14%,
+    rgba(73, 23, 43, 0.2) 0%,
+    rgba(110, 31, 64, 0.08) 6%,
+    rgba(255, 252, 248, 0.28) 14%,
     transparent 22%,
     transparent 94%,
-    rgba(71, 14, 1, 0.04) 100%
+    rgba(110, 31, 64, 0.03) 100%
   );
 }
 
-/* Editorial dotted price leader rule */
+/* Editorial dotted price leader rule in muted berry-cocoa */
 .menu-leader-dots {
-  background-image: radial-gradient(circle, rgba(94, 49, 26, 0.34) 0.85px, transparent 1px);
+  background-image: radial-gradient(circle, rgba(120, 56, 82, 0.34) 0.85px, transparent 1px);
   background-position: bottom;
   background-size: 6px 2px;
   background-repeat: repeat-x;

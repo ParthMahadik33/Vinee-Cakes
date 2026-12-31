@@ -287,13 +287,13 @@ export function NewYearOfferPopup({
           className="pointer-events-none absolute inset-[8px] z-20 rounded-[18px] border border-[#e7c482]/14"
         />
 
-        {/* Always-visible accessible Close button */}
+        {/* Always-visible accessible Close button (44x44 minimum touch target) */}
         <button
           ref={closeBtnRef}
           type="button"
           onClick={() => closeModal()}
           aria-label="Close New Year 2027 offer popup"
-          className="absolute top-3.5 right-3.5 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-[#e7c482]/32 bg-[#2b050f]/85 text-[#fff4e6] backdrop-blur-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 hover:bg-[#4c0c1c] active:scale-95 sm:top-4 sm:right-4"
+          className="absolute top-3 right-3 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-[#e7c482]/32 bg-[#2b050f]/85 text-[#fff4e6] backdrop-blur-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 hover:bg-[#4c0c1c] active:scale-95 sm:top-4 sm:right-4"
         >
           <X size={18} weight="bold" aria-hidden="true" />
         </button>

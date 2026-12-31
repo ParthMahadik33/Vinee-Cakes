@@ -36,11 +36,11 @@ function EditorialMenuItem({
       }`}
     >
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className="truncate text-[14px] font-semibold leading-snug tracking-[-0.005em] text-[#2b0a02] sm:text-[15px]">
+        <span className="truncate text-[14px] font-semibold leading-snug tracking-[-0.005em] text-[#49172b] sm:text-[15px]">
           {product.name}
         </span>
         {product.seasonal && (
-          <span className="inline-flex flex-shrink-0 items-center rounded-full border border-[#e85b23]/30 bg-[#e85b23]/10 px-1.5 py-[1px] text-[9px] font-semibold uppercase tracking-[0.08em] text-[#b43d10]">
+          <span className="inline-flex flex-shrink-0 items-center rounded-full border border-[#d85d91]/34 bg-[#f8dce7]/75 px-1.5 py-[1px] text-[9px] font-semibold uppercase tracking-[0.08em] text-[#9d315c]">
             Seasonal
           </span>
         )}
@@ -54,15 +54,15 @@ function EditorialMenuItem({
 
       {pricingMode === 'weight-pair' ? (
         <div className="grid flex-shrink-0 grid-cols-2 gap-3 text-right sm:gap-4">
-          <span className="min-w-[46px] font-mono text-[13.5px] font-semibold tabular-nums text-[#3f1407] sm:min-w-[54px] sm:text-[14px]">
+          <span className="min-w-[46px] font-mono text-[13.5px] font-semibold tabular-nums text-[#49313a] sm:min-w-[54px] sm:text-[14px]">
             {product.price500g !== undefined ? formatINR(product.price500g) : ''}
           </span>
-          <span className="min-w-[54px] font-mono text-[13.5px] font-bold tabular-nums text-[#a8380d] sm:min-w-[60px] sm:text-[14px]">
+          <span className="min-w-[54px] font-mono text-[13.5px] font-bold tabular-nums text-[#9d315c] sm:min-w-[60px] sm:text-[14px]">
             {product.price1kg !== undefined ? formatINR(product.price1kg) : ''}
           </span>
         </div>
       ) : (
-        <span className="flex-shrink-0 font-mono text-[14px] font-bold tabular-nums text-[#a8380d] sm:text-[15px]">
+        <span className="flex-shrink-0 font-mono text-[14px] font-bold tabular-nums text-[#9d315c] sm:text-[15px]">
           {product.singlePrice !== undefined ? formatINR(product.singlePrice) : ''}
         </span>
       )}
@@ -143,26 +143,26 @@ function EditorialVisualFeature({
         </div>
         <figcaption className="flex min-w-0 flex-1 flex-col items-start text-left">
           <div className="mb-1.5 flex items-center gap-2">
-            <span className="h-[2px] w-5 rounded-full bg-[#e85b23]" aria-hidden="true" />
-            <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.2em] text-[#8a4d2c]">
+            <span className="h-[2px] w-5 rounded-full bg-[#d85d91]" aria-hidden="true" />
+            <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.2em] text-[#8a3a5c]">
               Featured Cake
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className="font-display text-xl font-bold leading-tight text-[#2f0c03] sm:text-2xl"
+              className="font-display text-xl font-bold leading-tight text-[#49172b] sm:text-2xl"
               style={{ fontVariationSettings: '"opsz" 96, "SOFT" 40' }}
             >
               {plate.label}
             </span>
             {plate.seasonal && (
-              <span className="inline-flex items-center rounded-full border border-[#e85b23]/30 bg-[#e85b23]/12 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[#b43d10]">
+              <span className="inline-flex items-center rounded-full border border-[#d85d91]/35 bg-[#f8dce7]/80 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[#9d315c]">
                 Seasonal
               </span>
             )}
           </div>
           {plate.meta && (
-            <div className="mt-2 font-mono text-xs font-semibold tabular-nums tracking-[0.02em] text-[#7a3112]">
+            <div className="mt-2 font-mono text-xs font-semibold tabular-nums tracking-[0.02em] text-[#8a2850]">
               {plate.meta}
             </div>
           )}
@@ -370,7 +370,7 @@ export function MenuPageContent({
       {/* Subtle hairline editorial print frame */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-y-3 border border-[#470e01]/10 ${
+        className={`pointer-events-none absolute inset-y-3 border border-[#9d315c]/14 ${
           isLeft
             ? 'left-3 right-0 rounded-l-[6px] border-r-0'
             : isRight
@@ -380,11 +380,11 @@ export function MenuPageContent({
       />
 
       {/* Running Top Editorial Folio */}
-      <header className="relative z-20 flex items-center justify-between gap-2 border-b border-[#470e01]/12 pb-2">
-        <span className="flex-shrink-0 whitespace-nowrap font-mono text-[9.5px] font-medium uppercase tracking-[0.18em] text-[#7a4b32] sm:text-[10px] sm:tracking-[0.22em]">
+      <header className="relative z-20 flex items-center justify-between gap-2 border-b border-[#9d315c]/14 pb-2">
+        <span className="flex-shrink-0 whitespace-nowrap font-mono text-[9.5px] font-medium uppercase tracking-[0.18em] text-[#843857] sm:text-[10px] sm:tracking-[0.22em]">
           {isRight ? VINI_MENU_META.coverTitle : VINI_MENU_META.brandName}
         </span>
-        <span className="truncate font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-[#7a4b32]/85 sm:text-[10px] sm:tracking-[0.18em]">
+        <span className="truncate font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-[#843857]/85 sm:text-[10px] sm:tracking-[0.18em]">
           {page.chapterLabel} · {page.kind === 'brand-showcase' ? 'Signature Collection' : page.categoryTitle}
         </span>
       </header>
@@ -495,13 +495,13 @@ export function MenuPageContent({
           <div className="flex flex-1 flex-col justify-between gap-3">
             <div>
               <div className="mb-1 flex items-center gap-2">
-                <span className="h-[2px] w-6 rounded-full bg-[#e85b23]" aria-hidden="true" />
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#b43d10]">
+                <span className="h-[2px] w-6 rounded-full bg-[#d85d91]" aria-hidden="true" />
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9d315c]">
                   {page.chapterLabel}
                 </span>
               </div>
               <h2
-                className="font-display text-3xl font-bold leading-none tracking-[-0.02em] text-[#330d03] sm:text-[34px]"
+                className="font-display text-3xl font-bold leading-none tracking-[-0.02em] text-[#49172b] sm:text-[34px]"
                 style={{ fontVariationSettings: '"opsz" 120, "SOFT" 40' }}
               >
                 {page.categoryTitle}
@@ -512,17 +512,17 @@ export function MenuPageContent({
               {page.items.map((item, idx) => (
                 <li
                   key={item.id}
-                  className="flex items-center gap-4 rounded-[15px] border border-[#470e01]/14 bg-[#f5ebd8]/80 p-3.5 sm:p-4"
+                  className="flex items-center gap-4 rounded-[15px] border border-[#9d315c]/16 bg-[#fdf0f4]/75 p-3.5 sm:p-4"
                 >
-                  {/* Tasteful labelled photographic placeholder frame (never pretends a random photo is a Doll/Photo cake) */}
+                  {/* Tasteful labelled photographic placeholder frame */}
                   <div
                     aria-hidden="true"
-                    className="relative flex h-[92px] w-[96px] flex-shrink-0 flex-col items-center justify-center rounded-[11px] border border-dashed border-[#470e01]/24 bg-[#faf3e6]/90 px-2 text-center sm:h-[104px] sm:w-[112px]"
+                    className="relative flex h-[92px] w-[96px] flex-shrink-0 flex-col items-center justify-center rounded-[11px] border border-dashed border-[#9d315c]/28 bg-[#fff8f1]/90 px-2 text-center sm:h-[104px] sm:w-[112px]"
                   >
-                    <span className="font-display text-2xl font-bold text-[#c47a4c]/65">
+                    <span className="font-display text-2xl font-bold text-[#bd9561]/80">
                       0{idx + 1}
                     </span>
-                    <span className="mt-1 font-mono text-[8.5px] font-medium uppercase leading-tight tracking-[0.12em] text-[#8a5d42]">
+                    <span className="mt-1 font-mono text-[8.5px] font-medium uppercase leading-tight tracking-[0.12em] text-[#843857]">
                       Photo Pending
                     </span>
                   </div>
@@ -530,15 +530,15 @@ export function MenuPageContent({
                   <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
                     <div className="flex items-baseline justify-between gap-2">
                       <span
-                        className="font-display text-xl font-bold leading-tight tracking-[-0.01em] text-[#2b0a02] sm:text-2xl"
+                        className="font-display text-xl font-bold leading-tight tracking-[-0.01em] text-[#49172b] sm:text-2xl"
                         style={{ fontVariationSettings: '"opsz" 96, "SOFT" 40' }}
                       >
                         {item.name}
                       </span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="h-[1px] flex-1 bg-[#470e01]/16" aria-hidden="true" />
-                      <span className="font-mono text-xl font-bold tabular-nums text-[#a8380d] sm:text-2xl">
+                      <span className="h-[1px] flex-1 bg-[#9d315c]/18" aria-hidden="true" />
+                      <span className="font-mono text-xl font-bold tabular-nums text-[#9d315c] sm:text-2xl">
                         {item.singlePrice !== undefined ? formatINR(item.singlePrice) : ''}
                       </span>
                     </div>
@@ -556,13 +556,13 @@ export function MenuPageContent({
             <div className="flex items-end justify-between gap-3">
               <div>
                 <div className="mb-1 flex items-center gap-2">
-                  <span className="h-[2px] w-6 rounded-full bg-[#e85b23]" aria-hidden="true" />
-                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#8a573b]">
+                  <span className="h-[2px] w-6 rounded-full bg-[#d85d91]" aria-hidden="true" />
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#8a3a5c]">
                     {page.isContinuation ? `${page.chapterLabel} · Continued` : page.chapterLabel}
                   </span>
                 </div>
                 <h2
-                  className="font-display text-2xl font-bold leading-none tracking-[-0.02em] text-[#330d03] sm:text-[28px]"
+                  className="font-display text-2xl font-bold leading-none tracking-[-0.02em] text-[#49172b] sm:text-[28px]"
                   style={{ fontVariationSettings: '"opsz" 120, "SOFT" 40' }}
                 >
                   {page.categoryTitle}
@@ -574,15 +574,15 @@ export function MenuPageContent({
                 <div className="flex-shrink-0 pb-0.5">
                   {page.pricingMode === 'weight-pair' ? (
                     <div className="grid grid-cols-2 gap-3 text-right sm:gap-4">
-                      <span className="min-w-[46px] font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7a4b32] sm:min-w-[54px]">
+                      <span className="min-w-[46px] font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7a455a] sm:min-w-[54px]">
                         500 gm
                       </span>
-                      <span className="min-w-[54px] font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a8380d] sm:min-w-[60px]">
+                      <span className="min-w-[54px] font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#9d315c] sm:min-w-[60px]">
                         1 Kg
                       </span>
                     </div>
                   ) : (
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#a8380d]">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9d315c]">
                       Price
                     </span>
                   )}
@@ -602,18 +602,18 @@ export function MenuPageContent({
             {/* Editorial Menu List with Clean Price Legend */}
             <div className="flex flex-col">
               {isTopFeature && (
-                <div className="mb-1 flex items-center justify-end border-b border-[#470e01]/12 pb-1">
+                <div className="mb-1 flex items-center justify-end border-b border-[#9d315c]/14 pb-1">
                   {page.pricingMode === 'weight-pair' ? (
                     <div className="grid grid-cols-2 gap-3 text-right sm:gap-4">
-                      <span className="min-w-[46px] font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7a4b32] sm:min-w-[54px]">
+                      <span className="min-w-[46px] font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7a455a] sm:min-w-[54px]">
                         500 gm
                       </span>
-                      <span className="min-w-[54px] font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a8380d] sm:min-w-[60px]">
+                      <span className="min-w-[54px] font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#9d315c] sm:min-w-[60px]">
                         1 Kg
                       </span>
                     </div>
                   ) : (
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#a8380d]">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9d315c]">
                       Price
                     </span>
                   )}

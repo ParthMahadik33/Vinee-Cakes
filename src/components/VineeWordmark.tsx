@@ -1,6 +1,6 @@
 export function VineeWordmark() {
   return (
-    <div className="inline-flex items-baseline gap-2 select-none" aria-label="Vinee Cakes">
+    <div className="inline-flex items-baseline gap-2 select-none" aria-label="Vini Cakes">
       <span
         className="text-xl sm:text-2xl font-bold tracking-[-0.02em]"
         style={{
@@ -8,7 +8,7 @@ export function VineeWordmark() {
           color: 'var(--theme-text)',
         }}
       >
-        Vinee
+        Vini
       </span>
       <span
         className="caption-3 opacity-80"
