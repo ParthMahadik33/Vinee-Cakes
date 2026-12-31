@@ -1,15 +1,25 @@
 import { useEffect, useState } from 'react';
 import { HeroShowcase } from './components/HeroShowcase';
 import { MenuBookExperience } from './components/MenuBookExperience';
+import { ContactLocationSection } from './components/ContactLocationSection';
+import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
+import { NewYearOfferPopup } from './components/NewYearOfferPopup';
 
 export function App() {
   const [isBookOpen, setIsBookOpen] = useState<boolean>(false);
+  const [isPromoOpen, setIsPromoOpen] = useState<boolean>(false);
 
-  // If a visitor opens a deep link targeting #menu or legacy /menu, scroll smoothly to the inline menu section
+  // Support deep links targeting #menu, legacy /menu, or #contact on initial load
   useEffect(() => {
     const path = window.location.pathname.replace(/\/+$/, '');
     const hash = window.location.hash;
     const params = new URLSearchParams(window.location.search);
+
+    if (hash === '#contact') {
+      document.getElementById('contact')?.scrollIntoView({ behavior: 'auto', block: 'start' });
+      return;
+    }
+
     const wantsMenu =
       hash === '#menu' ||
       path === '/menu' ||
@@ -18,15 +28,17 @@ export function App() {
       params.has('page');
 
     if (wantsMenu) {
-      const menuEl = document.getElementById('menu');
-      menuEl?.scrollIntoView({ behavior: 'auto', block: 'start' });
+      document.getElementById('menu')?.scrollIntoView({ behavior: 'auto', block: 'start' });
     }
   }, []);
 
   return (
     <main className="relative w-full overflow-x-clip">
-      <HeroShowcase isKeyboardPaused={isBookOpen} />
+      <HeroShowcase isKeyboardPaused={isBookOpen || isPromoOpen} />
       <MenuBookExperience onBookOpenChange={setIsBookOpen} />
+      <ContactLocationSection />
+      <FloatingWhatsAppButton />
+      <NewYearOfferPopup onOpenChange={setIsPromoOpen} />
     </main>
   );
 }

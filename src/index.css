@@ -435,8 +435,58 @@
   animation: book-idle-poise 7.6s ease-in-out infinite;
 }
 
+/* ==========================================================================
+   Vini Cakes — New Year 2027 Promotional Popup Festive Styling
+   ========================================================================== */
+
+.promo-modal-surface {
+  background:
+    radial-gradient(ellipse 85% 75% at 15% 15%, rgba(134, 22, 48, 0.48) 0%, transparent 62%),
+    linear-gradient(148deg, #530b1c 0%, #3d0714 52%, #29040d 100%);
+}
+
+.promo-visual-stage {
+  background:
+    radial-gradient(circle at 50% 56%, rgba(162, 30, 58, 0.44) 0%, rgba(74, 10, 25, 0.25) 54%, rgba(28, 3, 9, 0.65) 100%),
+    linear-gradient(180deg, rgba(231, 196, 130, 0.06) 0%, transparent 100%);
+  border-bottom: 1px solid rgba(231, 196, 130, 0.16);
+}
+
+@media (min-width: 768px) {
+  .promo-visual-stage {
+    border-bottom: 0;
+    border-right: 1px solid rgba(231, 196, 130, 0.16);
+  }
+}
+
+.promo-gold-ribbon {
+  background: linear-gradient(135deg, #f8e0a4 0%, #e0b15a 52%, #f4d68c 100%);
+}
+
+@keyframes promo-twinkle {
+  0%,
+  100% {
+    opacity: 0.32;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+}
+
+.promo-sparkle-slow {
+  animation: promo-twinkle 4.8s ease-in-out infinite;
+}
+
+.promo-sparkle-delayed {
+  animation: promo-twinkle 5.6s ease-in-out 1.8s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .book-closed-float {
+  .book-closed-float,
+  .promo-sparkle-slow,
+  .promo-sparkle-delayed {
     animation: none;
   }
 }
