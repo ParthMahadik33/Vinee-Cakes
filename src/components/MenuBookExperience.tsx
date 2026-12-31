@@ -21,17 +21,25 @@ interface MenuBookExperienceProps {
   onBookOpenChange?: (isOpen: boolean) => void;
 }
 
-type BookPhase = 'closed' | 'opening' | 'open' | 'closing';
+/**
+ * Desktop 5-leaf physical hardcover book state:
+ * - flippedCount = 0 : Closed 3D hardcover book (all 4 turning leaves resting at 0deg on right)
+ * - flippedCount = 1 : Spread 1 open (Regular Counter Cake, Pages 01–02) — Sheet 0 at -180deg
+ * - flippedCount = 2 : Spread 2 open (Premium Cakes, Pages 03–04) — Sheets 0..1 at -180deg
+ * - flippedCount = 3 : Spread 3 open (Pastry, Pages 05–06) — Sheets 0..2 at -180deg
+ * - flippedCount = 4 : Spread 4 open (Special Cake & Showcase, Pages 07–08) — Sheets 0..3 at -180deg
+ */
+const MAX_FLIPPED = 4;
 
-interface DesktopTurnState {
-  fromSpread: number;
-  toSpread: number;
+interface MobileFlipState {
+  fromPage: number;
+  toPage: number;
   direction: 1 | -1;
 }
 
 function getInitialMenuParams() {
   if (typeof window === 'undefined') {
-    return { startOpen: false, initialSpread: 0, initialMobilePage: 0 };
+    return { initialFlipped: 0, initialMobileOpen: false, initialMobilePage: 0 };
   }
   const params = new URLSearchParams(window.location.search);
   const openParam = params.get('open');
@@ -50,23 +58,24 @@ function getInitialMenuParams() {
         ? Math.floor(parsedPage / 2)
         : 0;
 
-  const resolvedMobilePage = parsedPage !== null ? parsedPage : parsedSpread * 2;
   const startOpen = openParam === '1' || spreadParam !== null || pageParam !== null;
   return {
-    startOpen,
-    initialSpread: parsedSpread,
-    initialMobilePage: resolvedMobilePage,
+    initialFlipped: startOpen ? parsedSpread + 1 : 0,
+    initialMobileOpen: startOpen,
+    initialMobilePage: parsedPage !== null ? parsedPage : parsedSpread * 2,
   };
 }
 
 export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps = {}) {
   const init = useRef(getInitialMenuParams()).current;
 
-  const [bookPhase, setBookPhase] = useState<BookPhase>(init.startOpen ? 'open' : 'closed');
-  const [spreadIndex, setSpreadIndex] = useState<number>(init.initialSpread);
+  // Desktop 3D 5-leaf state (`0` = closed, `1..4` = spreads 1..4)
+  const [flippedCount, setFlippedCount] = useState<number>(init.initialFlipped);
+  // Mobile single-page state
+  const [mobileOpen, setMobileOpen] = useState<boolean>(init.initialMobileOpen);
   const [mobilePageIndex, setMobilePageIndex] = useState<number>(init.initialMobilePage);
-  const [desktopTurn, setDesktopTurn] = useState<DesktopTurnState | null>(null);
-  const [mobileTurnDir, setMobileTurnDir] = useState<1 | -1>(1);
+  const [mobileFlip, setMobileFlip] = useState<MobileFlipState | null>(null);
+
   const [isDesktop, setIsDesktop] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
     return window.innerWidth >= 1024;
@@ -76,26 +85,37 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
 
-  // Refs for GSAP 3D animations
-  const desktopBookAssemblyRef = useRef<HTMLDivElement>(null);
-  const desktopCoverLeafRef = useRef<HTMLDivElement>(null);
-  const desktopCoverShadowRef = useRef<HTMLDivElement>(null);
-  const turnLeafRef = useRef<HTMLDivElement>(null);
-  const turnSheenRef = useRef<HTMLDivElement>(null);
-  const turnCastShadowRef = useRef<HTMLDivElement>(null);
-  const mobileStageRef = useRef<HTMLDivElement>(null);
+  // Persistent 3D DOM refs for the desktop hardcover book & its 4 turning sheets (Sheets 0..3)
+  const assemblyRef = useRef<HTMLDivElement>(null);
+  const closedExtrasRef = useRef<HTMLDivElement>(null);
+  const openBoardRef = useRef<HTMLDivElement>(null);
+  const sheetRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null]);
+  const frontShadeRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null]);
+  const backShadeRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null]);
+  const mobileFlipLeafRef = useRef<HTMLDivElement>(null);
+  const mobileFlipShadowRef = useRef<HTMLDivElement>(null);
 
-  // State-lock & queue refs so rapid clicks never overlap or break the 3D book
+  // Animation queue & state tracking refs (prevents conflicting overlaps on rapid clicks)
+  const flippedRef = useRef<number>(init.initialFlipped);
+  const mobilePageRef = useRef<number>(init.initialMobilePage);
   const isAnimatingRef = useRef<boolean>(false);
-  const pendingSpreadRef = useRef<number | null>(null);
+  const pendingFlippedRef = useRef<number | null>(null);
   const pendingMobilePageRef = useRef<number | null>(null);
-  const spreadIndexRef = useRef<number>(init.initialSpread);
-  const mobilePageIndexRef = useRef<number>(init.initialMobilePage);
   const activeTlRef = useRef<gsap.core.Timeline | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const prevIsDesktopRef = useRef<boolean>(isDesktop);
 
-  spreadIndexRef.current = spreadIndex;
-  mobilePageIndexRef.current = mobilePageIndex;
+  const isBookOpen = isDesktop ? flippedCount > 0 : mobileOpen;
+  const activeSpreadIndex = Math.max(0, Math.min(BOOK_SPREADS.length - 1, flippedCount - 1));
+  const activeSpread = BOOK_SPREADS[activeSpreadIndex];
+  const activeCategoryId = isDesktop
+    ? activeSpread.categoryId
+    : BOOK_PAGES[mobilePageIndex].categoryId;
+
+  // Inform parent when book is open so hero keyboard arrows pause cleanly
+  useEffect(() => {
+    onBookOpenChange?.(isBookOpen);
+  }, [isBookOpen, onBookOpenChange]);
 
   // Responsive breakpoint listener
   useEffect(() => {
@@ -115,22 +135,27 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  const prevIsDesktopRef = useRef<boolean>(isDesktop);
-
-  // Keep desktop spread & mobile page synchronized ONLY when breakpoint actually changes
+  // Synchronize desktop & mobile position ONLY when breakpoint actually changes
   useEffect(() => {
     if (prevIsDesktopRef.current === isDesktop) return;
     prevIsDesktopRef.current = isDesktop;
     if (isDesktop) {
-      setSpreadIndex(Math.floor(mobilePageIndexRef.current / 2));
+      const targetFlipped = mobileOpen ? Math.floor(mobilePageRef.current / 2) + 1 : 0;
+      flippedRef.current = targetFlipped;
+      setFlippedCount(targetFlipped);
     } else {
-      setMobilePageIndex(spreadIndexRef.current * 2);
+      const open = flippedRef.current > 0;
+      const targetPage = open ? (flippedRef.current - 1) * 2 : 0;
+      mobilePageRef.current = targetPage;
+      setMobileOpen(open);
+      setMobilePageIndex(targetPage);
     }
-  }, [isDesktop]);
+  }, [isDesktop, mobileOpen]);
 
-  // Pre-warm genuine cake images once menu mounts
+  // Pre-warm all 5 genuine studio cake photos + brand logo once section mounts
   useEffect(() => {
     const imgs = [
+      VINI_MENU_META.logoSrc,
       '/images/cakes/pineapple.webp',
       '/images/cakes/blueberry.webp',
       '/images/cakes/chocolate-truffle.webp',
@@ -143,424 +168,394 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
     });
   }, []);
 
-  // =========================================================================
-  // Book Open & Close Choreography (CSS 3D Cover Hinge + GSAP)
-  // =========================================================================
-  const openBook = useCallback(() => {
-    if (isAnimatingRef.current || bookPhase !== 'closed') return;
-    isAnimatingRef.current = true;
-    setBookPhase('opening');
-  }, [bookPhase]);
-
-  const closeBook = useCallback(() => {
-    if (isAnimatingRef.current || bookPhase !== 'open') return;
-    pendingSpreadRef.current = null;
-    pendingMobilePageRef.current = null;
-    setDesktopTurn(null);
-    isAnimatingRef.current = true;
-    setBookPhase('closing');
-  }, [bookPhase]);
-
+  // Initialize exact 3D transforms for desktop 5-leaf book on mount or breakpoint switch to desktop
   useLayoutEffect(() => {
-    if (bookPhase !== 'opening' && bookPhase !== 'closing') return;
+    if (!isDesktop) return;
+    const assembly = assemblyRef.current;
+    if (!assembly) return;
 
-    activeTlRef.current?.kill();
+    const current = flippedRef.current;
+    const isClosed = current === 0;
 
-    if (!isDesktop || reducedMotion) {
-      const el = mobileStageRef.current ?? desktopBookAssemblyRef.current;
+    gsap.set(assembly, {
+      xPercent: isClosed ? -25 : 0,
+      rotateY: isClosed ? -18 : 0,
+      rotateX: isClosed ? 5 : 0,
+      scale: isClosed ? 0.92 : 1,
+    });
+
+    if (closedExtrasRef.current) {
+      gsap.set(closedExtrasRef.current, { opacity: isClosed ? 1 : 0 });
+    }
+    if (openBoardRef.current) {
+      gsap.set(openBoardRef.current, { opacity: isClosed ? 0 : 1 });
+    }
+
+    for (let i = 0; i < 4; i++) {
+      const sheet = sheetRefs.current[i];
+      if (sheet) {
+        gsap.set(sheet, { rotateY: i < current ? -180 : 0 });
+      }
+      if (frontShadeRefs.current[i]) gsap.set(frontShadeRefs.current[i], { opacity: 0 });
+      if (backShadeRefs.current[i]) gsap.set(backShadeRefs.current[i], { opacity: 0 });
+    }
+  }, [isDesktop]);
+
+  // =========================================================================
+  // DESKTOP REAL 3D SPINE-HINGED PAGE TURN ENGINE (Single & Cascading Leaves)
+  // =========================================================================
+  const animateDesktopTo = useCallback(
+    (rawTarget: number) => {
+      const target = Math.max(0, Math.min(MAX_FLIPPED, rawTarget));
+      const from = flippedRef.current;
+      if (target === from && !isAnimatingRef.current) return;
+
+      if (isAnimatingRef.current) {
+        pendingFlippedRef.current = target;
+        return;
+      }
+
+      const assembly = assemblyRef.current;
+      if (!assembly) {
+        flippedRef.current = target;
+        setFlippedCount(target);
+        return;
+      }
+
+      activeTlRef.current?.kill();
+      isAnimatingRef.current = true;
+      flippedRef.current = target;
+      setFlippedCount(target);
+
+      const goingForward = target > from;
+      const isOpening = from === 0 && target > 0;
+      const isClosing = from > 0 && target === 0;
+
+      // Determine exact ordered list of physical sheets that must turn around the spine
+      const sheetsToTurn: number[] = [];
+      if (goingForward) {
+        for (let i = from; i < target; i++) sheetsToTurn.push(i);
+      } else {
+        for (let i = from - 1; i >= target; i--) sheetsToTurn.push(i);
+      }
+
+      // Reduced-motion mode: settle cleanly without sweeping 3D rotations
+      if (reducedMotion) {
+        const isClosed = target === 0;
+        gsap.set(assembly, {
+          xPercent: isClosed ? -25 : 0,
+          rotateY: isClosed ? -18 : 0,
+          rotateX: isClosed ? 5 : 0,
+          scale: isClosed ? 0.92 : 1,
+        });
+        if (closedExtrasRef.current) gsap.set(closedExtrasRef.current, { opacity: isClosed ? 1 : 0 });
+        if (openBoardRef.current) gsap.set(openBoardRef.current, { opacity: isClosed ? 0 : 1 });
+        for (let i = 0; i < 4; i++) {
+          const s = sheetRefs.current[i];
+          if (s) gsap.set(s, { rotateY: i < target ? -180 : 0 });
+        }
+        gsap.fromTo(
+          assembly,
+          { opacity: 0.78 },
+          {
+            opacity: 1,
+            duration: 0.22,
+            ease: 'power2.out',
+            onComplete: () => {
+              isAnimatingRef.current = false;
+              const queued = pendingFlippedRef.current;
+              if (queued !== null && queued !== flippedRef.current) {
+                pendingFlippedRef.current = null;
+                animateDesktopTo(queued);
+              } else {
+                pendingFlippedRef.current = null;
+              }
+            },
+          }
+        );
+        return;
+      }
+
       const tl = gsap.timeline({
         onComplete: () => {
           isAnimatingRef.current = false;
-          setBookPhase(bookPhase === 'opening' ? 'open' : 'closed');
+          const queued = pendingFlippedRef.current;
+          if (queued !== null && queued !== flippedRef.current) {
+            pendingFlippedRef.current = null;
+            animateDesktopTo(queued);
+          } else {
+            pendingFlippedRef.current = null;
+          }
         },
       });
       activeTlRef.current = tl;
-      if (el) {
-        tl.fromTo(
-          el,
-          { opacity: 0.72, scale: bookPhase === 'opening' ? 0.96 : 1 },
+
+      const isMultiLeaf = sheetsToTurn.length > 1;
+      const singleDur = isOpening ? 0.98 : isClosing ? 0.88 : isMultiLeaf ? 0.62 : 0.86;
+      const staggerStep = isMultiLeaf ? 0.16 : 0;
+
+      // Book assembly glides from closed 3D center poise to open two-page spread (or vice versa)
+      if (isOpening) {
+        tl.to(
+          assembly,
           {
-            opacity: 1,
+            xPercent: 0,
+            rotateY: 0,
+            rotateX: 0,
             scale: 1,
-            duration: reducedMotion ? 0.22 : 0.44,
-            ease: 'power2.out',
-            clearProps: 'transform,opacity',
-          }
-        );
-      } else {
-        tl.to({}, { duration: 0.05 });
-      }
-      return () => {
-        tl.kill();
-      };
-    }
-
-    // Desktop physical 3D front-cover opening & closing choreography
-    const assembly = desktopBookAssemblyRef.current;
-    const coverLeaf = desktopCoverLeafRef.current;
-    const coverShadow = desktopCoverShadowRef.current;
-    if (!assembly || !coverLeaf) {
-      isAnimatingRef.current = false;
-      setBookPhase(bookPhase === 'opening' ? 'open' : 'closed');
-      return;
-    }
-
-    const tl = gsap.timeline({
-      onComplete: () => {
-        isAnimatingRef.current = false;
-        setBookPhase(bookPhase === 'opening' ? 'open' : 'closed');
-      },
-    });
-    activeTlRef.current = tl;
-
-    if (bookPhase === 'opening') {
-      // Closed cover sits dead-center (assembly shifted -25% so right-half cover is centered)
-      gsap.set(assembly, {
-        xPercent: -25,
-        rotateY: -12,
-        rotateX: 4,
-        scale: 0.94,
-      });
-      gsap.set(coverLeaf, { rotateY: 0 });
-      if (coverShadow) gsap.set(coverShadow, { opacity: 0.55 });
-
-      tl.to(
-        assembly,
-        {
-          xPercent: 0,
-          rotateY: 0,
-          rotateX: 0,
-          scale: 1,
-          duration: 0.94,
-          ease: 'power3.inOut',
-        },
-        0
-      )
-        .to(
-          coverLeaf,
-          {
-            rotateY: -180,
-            duration: 0.94,
-            ease: 'power3.inOut',
+            duration: singleDur,
+            ease: 'power2.inOut',
           },
           0
         );
-
-      if (coverShadow) {
+        if (closedExtrasRef.current) {
+          tl.to(closedExtrasRef.current, { opacity: 0, duration: 0.34, ease: 'power2.out' }, 0);
+        }
+        if (openBoardRef.current) {
+          tl.to(openBoardRef.current, { opacity: 1, duration: 0.48, ease: 'power2.out' }, 0.2);
+        }
+      } else if (isClosing) {
+        const closeStart = Math.max(0, (sheetsToTurn.length - 1) * staggerStep);
         tl.to(
-          coverShadow,
+          assembly,
           {
-            opacity: 0,
-            duration: 0.62,
-            ease: 'power2.out',
+            xPercent: -25,
+            rotateY: -18,
+            rotateX: 5,
+            scale: 0.92,
+            duration: singleDur,
+            ease: 'power2.inOut',
           },
-          0.16
+          closeStart
         );
+        if (openBoardRef.current) {
+          tl.to(openBoardRef.current, { opacity: 0, duration: 0.35, ease: 'power2.in' }, closeStart);
+        }
+        if (closedExtrasRef.current) {
+          tl.to(
+            closedExtrasRef.current,
+            { opacity: 1, duration: 0.38, ease: 'power2.out' },
+            closeStart + singleDur * 0.56
+          );
+        }
       }
-    } else {
-      // Closing: fold front hardcover back from -180deg -> 0deg while returning to closed center poise
-      gsap.set(assembly, {
-        xPercent: 0,
-        rotateY: 0,
-        rotateX: 0,
-        scale: 1,
+
+      // Animate every physical leaf rotating around the spine with realistic dynamic paper lighting
+      sheetsToTurn.forEach((sheetIdx, order) => {
+        const sheetEl = sheetRefs.current[sheetIdx];
+        const frontShade = frontShadeRefs.current[sheetIdx];
+        const backShade = backShadeRefs.current[sheetIdx];
+        if (!sheetEl) return;
+
+        const startAt = order * staggerStep;
+        const targetDeg = goingForward ? -180 : 0;
+
+        tl.to(
+          sheetEl,
+          {
+            rotateY: targetDeg,
+            duration: singleDur,
+            ease: 'power2.inOut',
+          },
+          startAt
+        );
+
+        // Dynamic light falloff as the leaf lifts toward 90deg and settles on the facing side
+        if (frontShade) {
+          tl.fromTo(
+            frontShade,
+            { opacity: 0 },
+            { opacity: 0.34, duration: singleDur * 0.5, ease: 'sine.in' },
+            startAt
+          ).to(
+            frontShade,
+            { opacity: 0, duration: singleDur * 0.5, ease: 'sine.out' },
+            startAt + singleDur * 0.5
+          );
+        }
+        if (backShade) {
+          tl.fromTo(
+            backShade,
+            { opacity: 0.34 },
+            { opacity: 0, duration: singleDur * 0.5, ease: 'sine.out' },
+            startAt + singleDur * 0.5
+          );
+        }
       });
-      gsap.set(coverLeaf, { rotateY: -180 });
-      if (coverShadow) gsap.set(coverShadow, { opacity: 0 });
-
-      tl.to(
-        assembly,
-        {
-          xPercent: -25,
-          rotateY: -12,
-          rotateX: 4,
-          scale: 0.94,
-          duration: 0.84,
-          ease: 'power3.inOut',
-        },
-        0
-      ).to(
-        coverLeaf,
-        {
-          rotateY: 0,
-          duration: 0.84,
-          ease: 'power3.inOut',
-        },
-        0
-      );
-
-      if (coverShadow) {
-        tl.to(
-          coverShadow,
-          {
-            opacity: 0.5,
-            duration: 0.5,
-            ease: 'power2.in',
-          },
-          0.2
-        );
-      }
-    }
-
-    return () => {
-      tl.kill();
-    };
-  }, [bookPhase, isDesktop, reducedMotion]);
+    },
+    [reducedMotion]
+  );
 
   // =========================================================================
-  // Desktop Two-Page Spread Turn Logic + Rapid-Click Queue
+  // MOBILE SINGLE-PAGE 3D HINGE TURN ENGINE
   // =========================================================================
-  const goToSpread = useCallback(
-    (targetSpread: number) => {
-      const clamped = Math.max(0, Math.min(BOOK_SPREADS.length - 1, targetSpread));
-      if (bookPhase !== 'open') return;
-      if (clamped === spreadIndexRef.current && !isAnimatingRef.current) return;
+  const goToMobilePage = useCallback(
+    (rawTarget: number) => {
+      const target = Math.max(0, Math.min(BOOK_PAGES.length - 1, rawTarget));
+      if (!mobileOpen) return;
+      if (target === mobilePageRef.current && !isAnimatingRef.current) return;
 
       if (isAnimatingRef.current) {
-        pendingSpreadRef.current = clamped;
+        pendingMobilePageRef.current = target;
         return;
       }
 
-      const direction: 1 | -1 = clamped > spreadIndexRef.current ? 1 : -1;
+      const from = mobilePageRef.current;
+      const direction: 1 | -1 = target > from ? 1 : -1;
+
+      if (reducedMotion) {
+        mobilePageRef.current = target;
+        setMobilePageIndex(target);
+        return;
+      }
+
       isAnimatingRef.current = true;
-      setDesktopTurn({
-        fromSpread: spreadIndexRef.current,
-        toSpread: clamped,
-        direction,
-      });
+      setMobileFlip({ fromPage: from, toPage: target, direction });
+      if (direction === 1) {
+        // Underlying page updates immediately to incoming page while outgoing leaf hinges away over it
+        mobilePageRef.current = target;
+        setMobilePageIndex(target);
+      }
     },
-    [bookPhase]
+    [mobileOpen, reducedMotion]
   );
 
   useLayoutEffect(() => {
-    if (!desktopTurn) return;
-
-    activeTlRef.current?.kill();
-    const { toSpread, direction } = desktopTurn;
-
-    if (reducedMotion) {
-      setSpreadIndex(toSpread);
-      setMobilePageIndex(toSpread * 2);
-      setDesktopTurn(null);
-      isAnimatingRef.current = false;
-      const queued = pendingSpreadRef.current;
-      if (queued !== null && queued !== toSpread) {
-        pendingSpreadRef.current = null;
-        goToSpread(queued);
-      } else {
-        pendingSpreadRef.current = null;
-      }
-      return;
-    }
-
-    const leaf = turnLeafRef.current;
-    const sheen = turnSheenRef.current;
-    const castShadow = turnCastShadowRef.current;
+    if (!mobileFlip) return;
+    const leaf = mobileFlipLeafRef.current;
+    const shadow = mobileFlipShadowRef.current;
+    const { toPage, direction } = mobileFlip;
 
     if (!leaf) {
-      setSpreadIndex(toSpread);
-      setDesktopTurn(null);
+      mobilePageRef.current = toPage;
+      setMobilePageIndex(toPage);
+      setMobileFlip(null);
       isAnimatingRef.current = false;
       return;
     }
 
-    const startDeg = direction === 1 ? 0 : -180;
-    const endDeg = direction === 1 ? -180 : 0;
-
-    gsap.set(leaf, { rotateY: startDeg });
-    if (sheen) gsap.set(sheen, { opacity: 0 });
-    if (castShadow) gsap.set(castShadow, { opacity: 0 });
-
+    activeTlRef.current?.kill();
     const tl = gsap.timeline({
       onComplete: () => {
-        spreadIndexRef.current = toSpread;
-        setSpreadIndex(toSpread);
-        setMobilePageIndex(toSpread * 2);
-        setDesktopTurn(null);
+        mobilePageRef.current = toPage;
+        setMobilePageIndex(toPage);
+        setMobileFlip(null);
         isAnimatingRef.current = false;
 
-        const queued = pendingSpreadRef.current;
-        if (queued !== null && queued !== toSpread) {
-          pendingSpreadRef.current = null;
-          goToSpread(queued);
-        } else {
-          pendingSpreadRef.current = null;
-        }
-      },
-    });
-    activeTlRef.current = tl;
-
-    tl.to(
-      leaf,
-      {
-        rotateY: endDeg,
-        duration: 0.68,
-        ease: 'power2.inOut',
-      },
-      0
-    );
-
-    if (sheen) {
-      tl.to(sheen, { opacity: 0.28, duration: 0.34, ease: 'sine.out' }, 0).to(
-        sheen,
-        { opacity: 0, duration: 0.34, ease: 'sine.in' },
-        0.34
-      );
-    }
-
-    if (castShadow) {
-      tl.to(castShadow, { opacity: 0.42, duration: 0.34, ease: 'sine.out' }, 0).to(
-        castShadow,
-        { opacity: 0, duration: 0.34, ease: 'sine.in' },
-        0.34
-      );
-    }
-
-    return () => {
-      tl.kill();
-    };
-  }, [desktopTurn, goToSpread, reducedMotion]);
-
-  // =========================================================================
-  // Mobile Single-Page Turn Logic + Rapid-Click Queue
-  // =========================================================================
-  const goToMobilePage = useCallback(
-    (targetPage: number) => {
-      const clamped = Math.max(0, Math.min(BOOK_PAGES.length - 1, targetPage));
-      if (bookPhase !== 'open') return;
-      if (clamped === mobilePageIndexRef.current && !isAnimatingRef.current) return;
-
-      if (isAnimatingRef.current) {
-        pendingMobilePageRef.current = clamped;
-        return;
-      }
-
-      const dir: 1 | -1 = clamped > mobilePageIndexRef.current ? 1 : -1;
-      setMobileTurnDir(dir);
-      isAnimatingRef.current = true;
-      mobilePageIndexRef.current = clamped;
-      setMobilePageIndex(clamped);
-      setSpreadIndex(Math.floor(clamped / 2));
-
-      const stage = mobileStageRef.current;
-      if (!stage || reducedMotion) {
-        isAnimatingRef.current = false;
         const queued = pendingMobilePageRef.current;
-        if (queued !== null && queued !== clamped) {
+        if (queued !== null && queued !== mobilePageRef.current) {
           pendingMobilePageRef.current = null;
           goToMobilePage(queued);
         } else {
           pendingMobilePageRef.current = null;
         }
-        return;
-      }
+      },
+    });
+    activeTlRef.current = tl;
 
-      activeTlRef.current?.kill();
-      const tl = gsap.timeline({
-        onComplete: () => {
-          isAnimatingRef.current = false;
-          const queued = pendingMobilePageRef.current;
-          if (queued !== null && queued !== clamped) {
-            pendingMobilePageRef.current = null;
-            goToMobilePage(queued);
-          } else {
-            pendingMobilePageRef.current = null;
-          }
-        },
-      });
-      activeTlRef.current = tl;
-
-      tl.fromTo(
-        stage,
-        {
-          x: dir * 34,
-          rotateY: dir * -10,
-          opacity: 0.35,
-        },
-        {
-          x: 0,
-          rotateY: 0,
-          opacity: 1,
-          duration: 0.42,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-        }
+    if (direction === 1) {
+      // Forward: outgoing page physically swings left around the spine (0 -> -112deg)
+      gsap.set(leaf, { rotateY: 0, opacity: 1 });
+      tl.to(leaf, { rotateY: -112, duration: 0.52, ease: 'power2.inOut' }, 0).to(
+        leaf,
+        { opacity: 0, duration: 0.16, ease: 'power1.in' },
+        0.36
       );
-    },
-    [bookPhase, reducedMotion]
-  );
-
-  // Unified Previous / Next / Category Jump handlers
-  const handlePrev = useCallback(() => {
-    if (bookPhase !== 'open') return;
-    if (isDesktop) {
-      if (spreadIndexRef.current > 0) {
-        goToSpread(spreadIndexRef.current - 1);
+      if (shadow) {
+        tl.fromTo(shadow, { opacity: 0 }, { opacity: 0.36, duration: 0.28 }, 0).to(
+          shadow,
+          { opacity: 0, duration: 0.24 },
+          0.28
+        );
       }
-    } else if (mobilePageIndexRef.current > 0) {
-      goToMobilePage(mobilePageIndexRef.current - 1);
+    } else {
+      // Backward: incoming previous page swings back down from left spine (-112deg -> 0)
+      gsap.set(leaf, { rotateY: -112, opacity: 0.2 });
+      tl.to(leaf, { rotateY: 0, opacity: 1, duration: 0.52, ease: 'power2.out' }, 0);
+      if (shadow) {
+        tl.fromTo(shadow, { opacity: 0.36 }, { opacity: 0, duration: 0.45 }, 0.06);
+      }
     }
-  }, [bookPhase, goToMobilePage, goToSpread, isDesktop]);
+
+    return () => {
+      tl.kill();
+    };
+  }, [goToMobilePage, mobileFlip]);
+
+  // Unified Open / Close / Prev / Next / Category Jump actions
+  const handleOpenBook = useCallback(() => {
+    if (isDesktop) {
+      animateDesktopTo(1);
+    } else {
+      setMobileOpen(true);
+    }
+  }, [animateDesktopTo, isDesktop]);
+
+  const handleCloseBook = useCallback(() => {
+    if (isDesktop) {
+      animateDesktopTo(0);
+    } else {
+      setMobileFlip(null);
+      isAnimatingRef.current = false;
+      setMobileOpen(false);
+    }
+  }, [animateDesktopTo, isDesktop]);
+
+  const handlePrev = useCallback(() => {
+    if (!isBookOpen) return;
+    if (isDesktop) {
+      if (flippedRef.current > 1) animateDesktopTo(flippedRef.current - 1);
+    } else if (mobilePageRef.current > 0) {
+      goToMobilePage(mobilePageRef.current - 1);
+    }
+  }, [animateDesktopTo, goToMobilePage, isBookOpen, isDesktop]);
 
   const handleNext = useCallback(() => {
-    if (bookPhase !== 'open') return;
+    if (!isBookOpen) return;
     if (isDesktop) {
-      if (spreadIndexRef.current < BOOK_SPREADS.length - 1) {
-        goToSpread(spreadIndexRef.current + 1);
-      }
-    } else if (mobilePageIndexRef.current < BOOK_PAGES.length - 1) {
-      goToMobilePage(mobilePageIndexRef.current + 1);
+      if (flippedRef.current < MAX_FLIPPED) animateDesktopTo(flippedRef.current + 1);
+    } else if (mobilePageRef.current < BOOK_PAGES.length - 1) {
+      goToMobilePage(mobilePageRef.current + 1);
     }
-  }, [bookPhase, goToMobilePage, goToSpread, isDesktop]);
+  }, [animateDesktopTo, goToMobilePage, isBookOpen, isDesktop]);
 
   const handleCategoryJump = useCallback(
     (targetSpread: number, targetMobilePage: number) => {
-      if (bookPhase === 'closed') {
-        spreadIndexRef.current = targetSpread;
-        mobilePageIndexRef.current = targetMobilePage;
-        setSpreadIndex(targetSpread);
-        setMobilePageIndex(targetMobilePage);
-        openBook();
-        return;
-      }
-      if (bookPhase !== 'open') return;
       if (isDesktop) {
-        goToSpread(targetSpread);
+        animateDesktopTo(targetSpread + 1);
       } else {
-        goToMobilePage(targetMobilePage);
+        if (!mobileOpen) {
+          mobilePageRef.current = targetMobilePage;
+          setMobilePageIndex(targetMobilePage);
+          setMobileOpen(true);
+        } else {
+          goToMobilePage(targetMobilePage);
+        }
       }
     },
-    [bookPhase, goToMobilePage, goToSpread, isDesktop, openBook]
+    [animateDesktopTo, goToMobilePage, isDesktop, mobileOpen]
   );
 
-  // Inform parent when book is open so hero keyboard arrows pause cleanly
-  useEffect(() => {
-    onBookOpenChange?.(bookPhase !== 'closed');
-  }, [bookPhase, onBookOpenChange]);
-
-  // Smoothly scroll back up to the #home hero section (same page, no reload)
+  // Smooth scroll back up to #home hero without leaving the page
   const handleBackToTopClick = useCallback(
     (event: React.MouseEvent<HTMLAnchorElement>) => {
       event.preventDefault();
-      const homeEl = document.getElementById('home');
-      if (homeEl) {
-        homeEl.scrollIntoView({
-          behavior: reducedMotion ? 'auto' : 'smooth',
-          block: 'start',
-        });
-      }
+      document.getElementById('home')?.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
     },
     [reducedMotion]
   );
 
-  // Keyboard navigation: Left/Right turn pages when open; Escape closes book in place
+  // Keyboard shortcuts when open: Left/Right turn leaves, Escape closes book in place
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (bookPhase !== 'open') return;
+      if (!isBookOpen) return;
       if (e.key === 'Escape') {
         e.preventDefault();
-        closeBook();
+        handleCloseBook();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         handleNext();
@@ -571,11 +566,11 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [bookPhase, closeBook, handleNext, handlePrev]);
+  }, [handleCloseBook, handleNext, handlePrev, isBookOpen]);
 
   // Mobile swipe navigation
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length !== 1 || bookPhase !== 'open') return;
+    if (e.touches.length !== 1 || !mobileOpen) return;
     touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
   };
 
@@ -586,97 +581,62 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
 
     const dx = e.changedTouches[0].clientX - start.x;
     const dy = e.changedTouches[0].clientY - start.y;
-
     if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.15) {
       if (dx < 0) handleNext();
       else handlePrev();
     }
   };
 
-  // Resolve current visible spreads/pages during stationary & turning states
-  const activeSpread = BOOK_SPREADS[spreadIndex];
-  const activeCategoryId = isDesktop
-    ? activeSpread.categoryId
-    : BOOK_PAGES[mobilePageIndex].categoryId;
+  const canGoPrev = isDesktop ? flippedCount > 1 : mobilePageIndex > 0;
+  const canGoNext = isDesktop ? flippedCount > 0 && flippedCount < MAX_FLIPPED : mobilePageIndex < BOOK_PAGES.length - 1;
 
-  const canGoPrev = isDesktop ? spreadIndex > 0 : mobilePageIndex > 0;
-  const canGoNext = isDesktop
-    ? spreadIndex < BOOK_SPREADS.length - 1
-    : mobilePageIndex < BOOK_PAGES.length - 1;
-
-  // Stationary base pages beneath the 3D turning leaf on desktop
-  const stationaryLeftPage = desktopTurn
-    ? desktopTurn.direction === 1
-      ? BOOK_SPREADS[desktopTurn.fromSpread].leftPage
-      : BOOK_SPREADS[desktopTurn.toSpread].leftPage
-    : activeSpread.leftPage;
-
-  const stationaryRightPage = desktopTurn
-    ? desktopTurn.direction === 1
-      ? BOOK_SPREADS[desktopTurn.toSpread].rightPage
-      : BOOK_SPREADS[desktopTurn.fromSpread].rightPage
-    : activeSpread.rightPage;
-
-  // Front & back faces of the physical turning leaf
-  const turnLeafFrontPage = desktopTurn
-    ? desktopTurn.direction === 1
-      ? BOOK_SPREADS[desktopTurn.fromSpread].rightPage
-      : BOOK_SPREADS[desktopTurn.toSpread].rightPage
-    : null;
-
-  const turnLeafBackPage = desktopTurn
-    ? desktopTurn.direction === 1
-      ? BOOK_SPREADS[desktopTurn.toSpread].leftPage
-      : BOOK_SPREADS[desktopTurn.fromSpread].leftPage
-    : null;
-
-  const isBookOpenOrAnimating = bookPhase !== 'closed';
-  const showDesktopCoverHinge = bookPhase === 'opening' || bookPhase === 'closing';
+  // Dynamic left/right stacked paper thickness shifts subtly as you turn deeper into the book
+  const leftEdgeWidth = flippedCount <= 1 ? 4 : flippedCount === 2 ? 7 : flippedCount === 3 ? 10 : 12;
+  const rightEdgeWidth = flippedCount === 4 ? 4 : flippedCount === 3 ? 7 : flippedCount === 2 ? 10 : 12;
 
   return (
     <section
       id="menu"
       aria-label="Vini Cakes — The Cake Book Interactive Menu"
-      className="book-studio-backdrop relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip border-t border-[#e5bd86]/16 text-[#faf3e6]"
+      className="book-studio-backdrop relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip border-t border-[#e5bd86]/18 text-[#faf3e6]"
     >
-      {/* Subtle top seam transition shadow separating the hero from the studio table */}
+      {/* Restrained editorial transition shadow from the hero above */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16"
         style={{
-          background:
-            'linear-gradient(180deg, rgba(12, 4, 2, 0.42) 0%, transparent 100%)',
+          background: 'linear-gradient(180deg, rgba(16, 5, 2, 0.45) 0%, transparent 100%)',
         }}
       />
 
-      {/* Subtle studio paper-grain ambience scoped to the menu section */}
+      {/* Subtle tactile grain */}
       <div className="editorial-grain pointer-events-none absolute inset-0 z-0" aria-hidden="true" />
 
       {/* Screen-reader live region */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {bookPhase === 'closed'
+        {!isBookOpen
           ? 'The Cake Book is closed. Activate Open the Menu to browse all four categories.'
           : isDesktop
             ? `Open on ${activeSpread.categoryTitle}, pages ${activeSpread.leftPage.pageLabel} and ${activeSpread.rightPage.pageLabel}.`
             : `Open on ${BOOK_PAGES[mobilePageIndex].categoryTitle}, page ${BOOK_PAGES[mobilePageIndex].pageLabel} of 0${BOOK_PAGES.length}.`}
       </div>
 
-      {/* TOP BAR: In-page Back to Top + Category Index (when open) + Close Book */}
-      <header className="relative z-40 mx-auto flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-3 px-4 pt-6 pb-2 sm:px-8 sm:pt-8">
+      {/* TOP TOOLBAR (Consistent outside the pages) */}
+      <header className="relative z-40 mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 pt-5 pb-2 sm:px-8 sm:pt-6">
         <a
           href="#home"
           onClick={handleBackToTopClick}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#e5bd86]/22 bg-[#2d1209]/75 px-4 py-2 text-xs font-semibold tracking-[0.06em] text-[#faf3e6] no-underline backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-95 sm:text-sm"
+          className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#e5bd86]/24 bg-[#2e1309]/80 px-4 py-2 text-xs font-semibold tracking-[0.05em] text-[#faf3e6] no-underline backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-95 sm:text-sm"
         >
           <ArrowUp size={15} weight="bold" aria-hidden="true" />
-          <span>Back to Showcase</span>
+          <span>Back to Cakes</span>
         </a>
 
-        {/* Category Jump Tabs (visible when open on desktop) */}
-        {bookPhase === 'open' && (
+        {/* Chapter Quick-Jump Bar (Desktop when open) */}
+        {isBookOpen && (
           <nav
-            aria-label="Jump to menu category"
-            className="hidden items-center gap-1 rounded-full border border-[#e5bd86]/20 bg-[#1a0a05]/75 p-1 backdrop-blur-md lg:flex"
+            aria-label="Jump to menu chapter"
+            className="hidden items-center gap-1 rounded-full border border-[#e5bd86]/22 bg-[#1c0b05]/80 p-1 backdrop-blur-md lg:flex"
           >
             {CATEGORY_JUMPS.map((cat) => {
               const isActive = activeCategoryId === cat.categoryId;
@@ -686,44 +646,47 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                   type="button"
                   onClick={() => handleCategoryJump(cat.spreadIndex, cat.mobilePageIndex)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-[0.02em] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-[0.02em] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 ${
                     isActive
                       ? 'bg-[#faf3e6] text-[#361006] shadow-sm'
                       : 'text-[#ead7bc]/85 hover:text-[#faf3e6]'
                   }`}
                 >
-                  {cat.label}
+                  <span className={`font-mono text-[10px] ${isActive ? 'text-[#c44714]' : 'opacity-65'}`}>
+                    {cat.chapterNum}
+                  </span>
+                  <span>{cat.label}</span>
                 </button>
               );
             })}
           </nav>
         )}
 
-        {/* Right Header Action: Close Book when open, subtle edition label when closed */}
+        {/* Right Toolbar Action: Consistent Close Book button when open */}
         <div className="flex items-center gap-2">
-          {bookPhase === 'open' ? (
+          {isBookOpen ? (
             <button
               type="button"
-              onClick={closeBook}
+              onClick={handleCloseBook}
               aria-label="Close the menu book"
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#e5bd86]/22 bg-[#2d1209]/75 px-4 py-2 text-xs font-semibold tracking-[0.06em] text-[#faf3e6] backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-95 sm:text-sm"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#e5bd86]/26 bg-[#2e1309]/85 px-4 py-2 text-xs font-semibold tracking-[0.05em] text-[#faf3e6] backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#49190a] active:scale-95 sm:text-sm"
             >
               <X size={15} weight="bold" aria-hidden="true" />
               <span>Close Book</span>
             </button>
           ) : (
-            <span className="hidden font-mono text-xs uppercase tracking-[0.2em] text-[#e5bd86]/70 sm:inline">
+            <span className="hidden font-mono text-xs uppercase tracking-[0.22em] text-[#e5bd86]/75 sm:inline">
               {VINI_MENU_META.coverTitle}
             </span>
           )}
         </div>
       </header>
 
-      {/* Mobile Category Jump Strip (when open below lg) */}
-      {bookPhase === 'open' && !isDesktop && (
+      {/* Mobile Chapter Strip (when open below lg) */}
+      {isBookOpen && !isDesktop && (
         <nav
-          aria-label="Jump to menu category"
-          className="no-scrollbar relative z-30 mx-auto flex w-full max-w-[540px] items-center gap-1.5 overflow-x-auto px-4 pt-1 pb-2"
+          aria-label="Jump to menu chapter"
+          className="no-scrollbar relative z-30 mx-auto flex w-full max-w-[520px] items-center gap-1.5 overflow-x-auto px-4 pt-1 pb-2"
         >
           {CATEGORY_JUMPS.map((cat) => {
             const isActive = activeCategoryId === cat.categoryId;
@@ -736,7 +699,7 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                 className={`flex-shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
                   isActive
                     ? 'border-[#faf3e6] bg-[#faf3e6] text-[#361006]'
-                    : 'border-[#e5bd86]/22 bg-[#291008]/75 text-[#ead7bc]'
+                    : 'border-[#e5bd86]/22 bg-[#2b1108]/80 text-[#ead7bc]'
                 }`}
               >
                 {cat.shortLabel}
@@ -747,342 +710,597 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
       )}
 
       {/* =====================================================================
-          CENTER STAGE: CLOSED 3D HARDCOVER BOOK <-> OPEN TWO-PAGE / SINGLE-PAGE
+          DESKTOP PERSISTENT 5-LEAF 3D HARDCOVER BOOK THEATRE (>= 1024px)
           ===================================================================== */}
-      <section className="relative z-20 flex flex-1 flex-col items-center justify-center px-4 py-3 sm:px-8 sm:py-4">
-        {/* ---------------- CLOSED BOOK STATE ---------------- */}
-        {bookPhase === 'closed' && (
-          <div className="flex flex-col items-center">
-            <div className="book-scene-perspective relative flex items-center justify-center py-3 sm:py-5">
-              {/* Soft grounded studio table contact shadow */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-2 left-1/2 h-14 w-[82%] -translate-x-1/2 rounded-full blur-2xl"
-                style={{
-                  background:
-                    'radial-gradient(ellipse at center, rgba(6, 1, 0, 0.88) 0%, rgba(16, 4, 1, 0.45) 56%, transparent 80%)',
-                }}
-              />
-
-              {/* Physical 3D Closed Hardcover Assembly */}
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={openBook}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    openBook();
-                  }
-                }}
-                aria-label="Open Vini Cakes — The Cake Book"
-                className="book-preserve-3d book-closed-idle group relative h-[430px] w-[310px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#faf3e6] sm:h-[550px] sm:w-[412px]"
-              >
-                {/* Back cover board (deepest Z-plane for realistic thickness) */}
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-r-[14px] rounded-l-[3px] bg-[#1f0802]"
-                  style={{
-                    transform: 'translateZ(-28px) translateX(4px) translateY(3px)',
-                    boxShadow: '24px 34px 54px rgba(4, 1, 0, 0.78)',
-                  }}
-                />
-
-                {/* Left Curved 3D Hardcover Spine */}
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-y-0 left-0 w-[30px] origin-left rounded-l-[3px]"
-                  style={{
-                    transform: 'rotateY(-90deg)',
-                    background:
-                      'linear-gradient(90deg, #1b0601 0%, #3d1408 44%, #57200e 68%, #230902 100%)',
-                    boxShadow: 'inset 0 0 8px rgba(0,0,0,0.65)',
-                  }}
-                >
-                  {/* Subtle embossed spine binding ribs */}
-                  <span className="absolute inset-x-1 top-[18%] h-[2px] bg-[#e5bd86]/38" />
-                  <span className="absolute inset-x-1 top-[21%] h-[1px] bg-[#120300]/70" />
-                  <span className="absolute inset-x-1 bottom-[18%] h-[2px] bg-[#e5bd86]/38" />
-                  <span className="absolute inset-x-1 bottom-[21%] h-[1px] bg-[#120300]/70" />
-                </div>
-
-                {/* Right Sculpted Cream Paper Page Block */}
-                <div
-                  aria-hidden="true"
-                  className="book-page-edges-v absolute top-[6px] bottom-[6px] right-[1px] w-[26px] origin-right"
-                  style={{
-                    transform: 'rotateY(90deg) translateX(1px)',
-                    boxShadow: 'inset 0 0 12px rgba(71, 14, 1, 0.28)',
-                  }}
-                />
-
-                {/* Bottom Cream Paper Page Block */}
-                <div
-                  aria-hidden="true"
-                  className="book-page-edges-h absolute right-[5px] bottom-[1px] left-[6px] h-[26px] origin-bottom"
-                  style={{
-                    transform: 'rotateX(-90deg) translateY(1px)',
-                    boxShadow: 'inset 0 0 10px rgba(71, 14, 1, 0.34)',
-                  }}
-                />
-
-                {/* Front Hardcover Face */}
-                <div
-                  className="relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1"
-                  style={{
-                    transform: 'translateZ(1px)',
-                    boxShadow: '0 22px 46px rgba(6, 1, 0, 0.52)',
-                  }}
-                >
-                  <MenuBookCover compact={!isDesktop} />
-                </div>
-              </div>
-            </div>
-
-            {/* Primary CTA: Open the Menu */}
-            <div className="mt-5 flex flex-col items-center gap-2.5 sm:mt-7">
-              <button
-                type="button"
-                onClick={openBook}
-                className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#faf3e6] px-7 py-3 text-sm font-semibold tracking-[0.01em] text-[#361006] shadow-[0_16px_34px_-10px_rgba(6,1,0,0.8)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#fff9ef] active:scale-95 sm:text-base"
-              >
-                <BookOpenText size={19} weight="bold" className="text-[#c94714]" aria-hidden="true" />
-                <span>Open the Menu</span>
-              </button>
-              <p className="font-mono text-[11px] tracking-[0.12em] text-[#e5bd86]/70">
-                4 categories · 37 handcrafted selections
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* ---------------- DESKTOP OPEN / OPENING / CLOSING 3D TWO-PAGE BOOK ---------------- */}
-        {isBookOpenOrAnimating && isDesktop && (
-          <div className="relative flex w-full max-w-[1220px] items-center justify-center">
-            {/* Left Page Turn Control */}
+      {isDesktop && (
+        <section className="relative z-20 flex flex-1 flex-col items-center justify-center px-6 py-2">
+          <div className="relative flex w-full max-w-[1340px] items-center justify-center">
+            {/* Left Page Turn Control (outside page content) */}
             <button
               type="button"
               onClick={handlePrev}
-              disabled={!canGoPrev || bookPhase !== 'open'}
+              disabled={!canGoPrev}
               aria-label="Previous spread"
-              className={`mr-4 flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full border border-[#e5bd86]/25 bg-[#2d1209]/80 text-[#faf3e6] backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] xl:mr-6 ${
-                canGoPrev && bookPhase === 'open'
-                  ? 'opacity-100 hover:scale-105 hover:bg-[#47180a] active:scale-95'
-                  : 'cursor-not-allowed opacity-30'
+              className={`mr-5 flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full border border-[#e5bd86]/28 bg-[#2e1309]/85 text-[#faf3e6] backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                flippedCount === 0
+                  ? 'pointer-events-none opacity-0'
+                  : canGoPrev
+                    ? 'opacity-100 hover:scale-105 hover:bg-[#4a1a0b] active:scale-95'
+                    : 'cursor-not-allowed opacity-30'
               }`}
             >
               <CaretLeft size={22} weight="bold" aria-hidden="true" />
             </button>
 
-            {/* 3D Open Book Theatre */}
-            <div className="book-scene-perspective relative flex w-full max-w-[1020px] items-center justify-center">
-              {/* Grounded soft book table shadow */}
+            {/* 3D Perspective Stage */}
+            <div className="book-scene-perspective relative flex w-full max-w-[1140px] items-center justify-center">
+              {/* Soft Grounded Studio Table Contact Shadow */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -bottom-5 left-1/2 h-14 w-[92%] -translate-x-1/2 rounded-full blur-2xl"
+                className="pointer-events-none absolute -bottom-6 left-1/2 h-16 -translate-x-1/2 rounded-full blur-2xl transition-all duration-700"
                 style={{
+                  width: flippedCount === 0 ? '48%' : '94%',
                   background:
-                    'radial-gradient(ellipse at center, rgba(5, 1, 0, 0.85) 0%, rgba(16, 4, 1, 0.4) 60%, transparent 82%)',
+                    'radial-gradient(ellipse at center, rgba(6, 1, 0, 0.88) 0%, rgba(18, 5, 1, 0.44) 58%, transparent 82%)',
                 }}
               />
 
-              {/* Full Two-Page Physical Hardcover Spread Assembly */}
+              {/* Subtle idle vertical float wrapper ONLY active when book is closed */}
               <div
-                ref={desktopBookAssemblyRef}
-                className="book-preserve-3d relative h-[650px] w-full max-w-[1010px] xl:h-[680px]"
+                className={`book-preserve-3d relative w-full ${
+                  flippedCount === 0 ? 'book-closed-float' : ''
+                }`}
               >
-                {/* Hardcover Outer Binding Board */}
+                {/* Persistent 5-Leaf 3D Book Assembly (Hinged on center spine: left=50%) */}
                 <div
-                  aria-hidden="true"
-                  className={`absolute -inset-[9px] rounded-[16px] bg-gradient-to-b from-[#451709] via-[#310e05] to-[#210802] shadow-[0_28px_60px_rgba(4,1,0,0.72)] transition-opacity duration-300 ${
-                    showDesktopCoverHinge ? 'opacity-0' : 'opacity-100'
-                  }`}
+                  ref={assemblyRef}
+                  className="book-preserve-3d relative mx-auto h-[min(736px,77vh)] min-h-[630px] w-full max-w-[1120px] will-change-transform"
                 >
-                  {/* Visible center spine trough at top and bottom of binding */}
+                  {/* Open Hardcover Outer Binding Board + Dynamic Stacked Page Edges */}
                   <div
-                    className="absolute inset-y-0 left-1/2 w-6 -translate-x-1/2"
-                    style={{
-                      background:
-                        'linear-gradient(90deg, rgba(14,3,0,0.5) 0%, rgba(76,26,11,0.7) 50%, rgba(14,3,0,0.5) 100%)',
-                    }}
-                  />
-                </div>
-
-                {/* Stacked Cream Paper Edges on Left & Right Outer Margins */}
-                {!showDesktopCoverHinge && (
-                  <>
+                    ref={openBoardRef}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -inset-[10px] rounded-[16px] bg-gradient-to-b from-[#49190a] via-[#320f05] to-[#200802] shadow-[0_32px_68px_rgba(4,1,0,0.74)]"
+                    style={{ transform: 'translateZ(-10px)' }}
+                  >
+                    {/* Center spine trough */}
                     <div
-                      aria-hidden="true"
-                      className="book-page-edges-v pointer-events-none absolute inset-y-[4px] -left-[6px] w-[7px] rounded-l-[3px] shadow-inner"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="book-page-edges-v pointer-events-none absolute inset-y-[4px] -right-[6px] w-[7px] rounded-r-[3px] shadow-inner"
-                    />
-                  </>
-                )}
-
-                {/* Stationary Left Page (visible when open or mid-turn) */}
-                <div
-                  className={`absolute inset-y-0 left-0 w-1/2 ${
-                    showDesktopCoverHinge ? 'opacity-0' : 'opacity-100'
-                  }`}
-                >
-                  <MenuPageContent page={stationaryLeftPage} side="left" />
-                </div>
-
-                {/* Stationary Right Page (always beneath cover during open/close hinge!) */}
-                <div className="absolute inset-y-0 right-0 w-1/2">
-                  <MenuPageContent
-                    page={stationaryRightPage}
-                    side="right"
-                    onCloseBook={closeBook}
-                  />
-                  {/* Dynamic cover cast shadow when opening/closing */}
-                  {showDesktopCoverHinge && (
-                    <div
-                      ref={desktopCoverShadowRef}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 rounded-r-[10px]"
+                      className="absolute inset-y-0 left-1/2 w-7 -translate-x-1/2"
                       style={{
                         background:
-                          'linear-gradient(90deg, rgba(18, 4, 1, 0.72) 0%, rgba(28, 8, 2, 0.35) 50%, transparent 100%)',
+                          'linear-gradient(90deg, rgba(14,3,0,0.52) 0%, rgba(82,28,12,0.74) 50%, rgba(14,3,0,0.52) 100%)',
                       }}
                     />
-                  )}
-                </div>
-
-                {/* Central Binding Spine Crease Line */}
-                {!showDesktopCoverHinge && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-[2px] -translate-x-1/2 bg-[#2b0b03]/30"
-                  />
-                )}
-
-                {/* Hinging Double-Sided Hardcover Front Leaf (active during opening/closing) */}
-                {showDesktopCoverHinge && (
-                  <div
-                    ref={desktopCoverLeafRef}
-                    className="book-preserve-3d pointer-events-none absolute inset-y-0 right-0 z-30 w-1/2 origin-left will-change-transform"
-                  >
-                    {/* Front Cover Exterior */}
-                    <div className="book-backface-hidden absolute inset-0 shadow-[0_18px_40px_rgba(6,1,0,0.5)]">
-                      <MenuBookCover />
-                    </div>
-                    {/* Back of Front Cover seamlessly revealing the Left Page with zero visual pop */}
+                    {/* Dynamic Left & Right Stacked Paper Edge Thickness */}
                     <div
-                      className="book-backface-hidden absolute inset-0 shadow-[0_18px_36px_rgba(6,1,0,0.34)]"
-                      style={{ transform: 'rotateY(180deg)' }}
-                    >
-                      <MenuPageContent page={activeSpread.leftPage} side="left" />
+                      className="book-page-edges-v absolute inset-y-[12px] left-[4px] rounded-l-[3px] shadow-inner transition-all duration-500"
+                      style={{ width: `${leftEdgeWidth}px` }}
+                    />
+                    <div
+                      className="book-page-edges-v absolute inset-y-[12px] right-[4px] rounded-r-[3px] shadow-inner transition-all duration-500"
+                      style={{ width: `${rightEdgeWidth}px` }}
+                    />
+
+                    {/* Subtle Printed Book-Edge Chapter Index Tabs on the Right Margin */}
+                    <div className="pointer-events-auto absolute top-14 -right-[28px] flex flex-col gap-2">
+                      {CATEGORY_JUMPS.map((cat) => {
+                        const isActive = activeCategoryId === cat.categoryId;
+                        return (
+                          <button
+                            key={`edge-${cat.categoryId}`}
+                            type="button"
+                            onClick={() => handleCategoryJump(cat.spreadIndex, cat.mobilePageIndex)}
+                            title={`Jump to ${cat.label}`}
+                            aria-label={`Jump to ${cat.label}`}
+                            className={`flex h-16 w-[28px] items-center justify-center rounded-r-[7px] border border-l-0 border-[#470e01]/25 font-mono text-[9px] font-bold uppercase tracking-[0.14em] shadow-md transition-transform duration-300 [writing-mode:vertical-rl] ${
+                              isActive
+                                ? 'translate-x-[3px] bg-[#e85b23] text-[#fff8f0]'
+                                : 'bg-[#f1e4cd] text-[#5e2d15] hover:translate-x-[2px] hover:bg-[#faf3e6]'
+                            }`}
+                          >
+                            {cat.shortLabel}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-                )}
 
-                {/* Dynamic Cast Shadow over Stationary Pages During Page Turn */}
-                {desktopTurn && (
+                  {/* Closed-Book 3D Physical Depth (Left Spine + Thick Sculpted Cream Page Blocks) */}
                   <div
-                    ref={turnCastShadowRef}
+                    ref={closedExtrasRef}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 z-25 rounded-[10px]"
-                    style={{
-                      background:
-                        desktopTurn.direction === 1
-                          ? 'linear-gradient(90deg, transparent 35%, rgba(26, 8, 2, 0.42) 50%, transparent 78%)'
-                          : 'linear-gradient(90deg, transparent 22%, rgba(26, 8, 2, 0.42) 50%, transparent 65%)',
+                    className="book-preserve-3d pointer-events-none absolute inset-y-0 right-0 w-1/2"
+                  >
+                    {/* Back cover board behind closed page block */}
+                    <div
+                      className="absolute inset-0 rounded-r-[14px] rounded-l-[3px] bg-[#1c0702]"
+                      style={{
+                        transform: 'translateZ(-24px) translateX(3px) translateY(3px)',
+                        boxShadow: '26px 34px 56px rgba(4, 1, 0, 0.8)',
+                      }}
+                    />
+                    {/* Curved 3D Left Cocoa Spine */}
+                    <div
+                      className="absolute inset-y-0 left-0 w-[30px] origin-left rounded-l-[3px]"
+                      style={{
+                        transform: 'translateZ(6px) rotateY(-90deg)',
+                        background:
+                          'linear-gradient(90deg, #1b0601 0%, #3d1408 44%, #5c2210 68%, #230902 100%)',
+                        boxShadow: 'inset 0 0 8px rgba(0,0,0,0.65)',
+                      }}
+                    >
+                      <span className="absolute inset-x-1 top-[18%] h-[2px] bg-[#e5bd86]/40" />
+                      <span className="absolute inset-x-1 top-[21%] h-[1px] bg-[#120300]/70" />
+                      <span className="absolute inset-x-1 bottom-[18%] h-[2px] bg-[#e5bd86]/40" />
+                      <span className="absolute inset-x-1 bottom-[21%] h-[1px] bg-[#120300]/70" />
+                    </div>
+                    {/* Thick Cream Page Block on Right Side */}
+                    <div
+                      className="book-page-edges-v absolute top-[6px] bottom-[6px] right-[1px] w-[28px] origin-right"
+                      style={{
+                        transform: 'translateZ(5px) rotateY(90deg) translateX(1px)',
+                        boxShadow: 'inset 0 0 12px rgba(71, 14, 1, 0.28)',
+                      }}
+                    />
+                    {/* Thick Cream Page Block on Bottom Side */}
+                    <div
+                      className="book-page-edges-h absolute right-[5px] bottom-[1px] left-[6px] h-[28px] origin-bottom"
+                      style={{
+                        transform: 'translateZ(5px) rotateX(-90deg) translateY(1px)',
+                        boxShadow: 'inset 0 0 10px rgba(71, 14, 1, 0.34)',
+                      }}
+                    />
+                  </div>
+
+                  {/* STATIONARY BASE PAGE (Right Half, Z = 0px): Page 08 Brand Showcase */}
+                  <div
+                    className={`absolute inset-y-0 right-0 w-1/2 ${
+                      flippedCount === 4 ? 'pointer-events-auto' : 'pointer-events-none'
+                    }`}
+                    style={{ transform: 'translateZ(0px)' }}
+                  >
+                    <MenuPageContent
+                      page={BOOK_PAGES[7]}
+                      side="right"
+                      canTurnNext={false}
+                    />
+                  </div>
+
+                  {/* ===========================================================
+                      4 PHYSICAL DOUBLE-SIDED TURNING LEAVES (Sheets 3 → 0)
+                      Each leaf rotates cleanly around `origin-left` (the spine)
+                      with Euclidean Z-stacking `translateZ((4 - i) * 1.6px)` so
+                      leaves NEVER clip or z-fight at any angle!
+                      =========================================================== */}
+
+                  {/* SHEET 3: Front = Page 06 (Pastry Pt.2) | Back = Page 07 (Special Cake) */}
+                  <div
+                    ref={(el) => {
+                      sheetRefs.current[3] = el;
                     }}
-                  />
-                )}
-
-                {/* Physical Double-Sided 3D Turning Leaf */}
-                {desktopTurn && turnLeafFrontPage && turnLeafBackPage && (
-                  <div
-                    ref={turnLeafRef}
-                    className="book-preserve-3d pointer-events-none absolute inset-y-0 right-0 z-30 w-1/2 origin-left will-change-transform"
+                    className={`book-preserve-3d absolute inset-y-0 right-0 w-1/2 origin-left will-change-transform ${
+                      flippedCount === 3 || flippedCount === 4 ? 'pointer-events-auto' : 'pointer-events-none'
+                    }`}
                   >
-                    {/* Front face of turning page (right-side page) */}
-                    <div className="book-backface-hidden absolute inset-0 shadow-[0_12px_28px_rgba(24,6,1,0.28)]">
-                      <MenuPageContent page={turnLeafFrontPage} side="right" />
-                      <div
-                        ref={turnSheenRef}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0"
-                        style={{
-                          background:
-                            'linear-gradient(90deg, rgba(255,250,240,0.42) 0%, rgba(255,250,240,0.08) 45%, rgba(44,14,4,0.12) 100%)',
-                        }}
-                      />
-                    </div>
-                    {/* Back face of turning page (left-side page) */}
                     <div
-                      className="book-backface-hidden absolute inset-0 shadow-[0_12px_28px_rgba(24,6,1,0.28)]"
-                      style={{ transform: 'rotateY(180deg)' }}
+                      className="book-preserve-3d relative h-full w-full"
+                      style={{ transform: 'translateZ(1.6px)' }}
                     >
-                      <MenuPageContent page={turnLeafBackPage} side="left" />
+                      <div
+                        className="book-backface-hidden absolute inset-0"
+                        style={{ transform: 'translateZ(0.2px)' }}
+                      >
+                        <MenuPageContent
+                          page={BOOK_PAGES[5]}
+                          side="right"
+                          canTurnNext={flippedCount === 3}
+                          onTurnNext={handleNext}
+                        />
+                        <div
+                          ref={(el) => {
+                            frontShadeRefs.current[3] = el;
+                          }}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-r-[10px]"
+                          style={{
+                            opacity: 0,
+                            background:
+                              'linear-gradient(90deg, rgba(24,6,1,0.48) 0%, rgba(255,250,240,0.16) 44%, rgba(24,6,1,0.34) 100%)',
+                          }}
+                        />
+                      </div>
+                      <div
+                        className="book-backface-hidden absolute inset-0"
+                        style={{ transform: 'rotateY(180deg) translateZ(0.2px)' }}
+                      >
+                        <MenuPageContent
+                          page={BOOK_PAGES[6]}
+                          side="left"
+                          canTurnPrev={flippedCount === 4}
+                          onTurnPrev={handlePrev}
+                        />
+                        <div
+                          ref={(el) => {
+                            backShadeRefs.current[3] = el;
+                          }}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-l-[10px]"
+                          style={{
+                            opacity: 0,
+                            background:
+                              'linear-gradient(270deg, rgba(24,6,1,0.48) 0%, rgba(255,250,240,0.16) 44%, rgba(24,6,1,0.34) 100%)',
+                          }}
+                        />
+                      </div>
                     </div>
                   </div>
-                )}
+
+                  {/* SHEET 2: Front = Page 04 (Premium Pt.2) | Back = Page 05 (Pastry Pt.1) */}
+                  <div
+                    ref={(el) => {
+                      sheetRefs.current[2] = el;
+                    }}
+                    className={`book-preserve-3d absolute inset-y-0 right-0 w-1/2 origin-left will-change-transform ${
+                      flippedCount === 2 || flippedCount === 3 ? 'pointer-events-auto' : 'pointer-events-none'
+                    }`}
+                  >
+                    <div
+                      className="book-preserve-3d relative h-full w-full"
+                      style={{ transform: 'translateZ(3.2px)' }}
+                    >
+                      <div
+                        className="book-backface-hidden absolute inset-0"
+                        style={{ transform: 'translateZ(0.2px)' }}
+                      >
+                        <MenuPageContent
+                          page={BOOK_PAGES[3]}
+                          side="right"
+                          canTurnNext={flippedCount === 2}
+                          onTurnNext={handleNext}
+                        />
+                        <div
+                          ref={(el) => {
+                            frontShadeRefs.current[2] = el;
+                          }}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-r-[10px]"
+                          style={{
+                            opacity: 0,
+                            background:
+                              'linear-gradient(90deg, rgba(24,6,1,0.48) 0%, rgba(255,250,240,0.16) 44%, rgba(24,6,1,0.34) 100%)',
+                          }}
+                        />
+                      </div>
+                      <div
+                        className="book-backface-hidden absolute inset-0"
+                        style={{ transform: 'rotateY(180deg) translateZ(0.2px)' }}
+                      >
+                        <MenuPageContent
+                          page={BOOK_PAGES[4]}
+                          side="left"
+                          canTurnPrev={flippedCount === 3}
+                          onTurnPrev={handlePrev}
+                        />
+                        <div
+                          ref={(el) => {
+                            backShadeRefs.current[2] = el;
+                          }}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-l-[10px]"
+                          style={{
+                            opacity: 0,
+                            background:
+                              'linear-gradient(270deg, rgba(24,6,1,0.48) 0%, rgba(255,250,240,0.16) 44%, rgba(24,6,1,0.34) 100%)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* SHEET 1: Front = Page 02 (Regular Pt.2) | Back = Page 03 (Premium Pt.1) */}
+                  <div
+                    ref={(el) => {
+                      sheetRefs.current[1] = el;
+                    }}
+                    className={`book-preserve-3d absolute inset-y-0 right-0 w-1/2 origin-left will-change-transform ${
+                      flippedCount === 1 || flippedCount === 2 ? 'pointer-events-auto' : 'pointer-events-none'
+                    }`}
+                  >
+                    <div
+                      className="book-preserve-3d relative h-full w-full"
+                      style={{ transform: 'translateZ(4.8px)' }}
+                    >
+                      <div
+                        className="book-backface-hidden absolute inset-0"
+                        style={{ transform: 'translateZ(0.2px)' }}
+                      >
+                        <MenuPageContent
+                          page={BOOK_PAGES[1]}
+                          side="right"
+                          canTurnNext={flippedCount === 1}
+                          onTurnNext={handleNext}
+                        />
+                        <div
+                          ref={(el) => {
+                            frontShadeRefs.current[1] = el;
+                          }}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-r-[10px]"
+                          style={{
+                            opacity: 0,
+                            background:
+                              'linear-gradient(90deg, rgba(24,6,1,0.48) 0%, rgba(255,250,240,0.16) 44%, rgba(24,6,1,0.34) 100%)',
+                          }}
+                        />
+                      </div>
+                      <div
+                        className="book-backface-hidden absolute inset-0"
+                        style={{ transform: 'rotateY(180deg) translateZ(0.2px)' }}
+                      >
+                        <MenuPageContent
+                          page={BOOK_PAGES[2]}
+                          side="left"
+                          canTurnPrev={flippedCount === 2}
+                          onTurnPrev={handlePrev}
+                        />
+                        <div
+                          ref={(el) => {
+                            backShadeRefs.current[1] = el;
+                          }}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-l-[10px]"
+                          style={{
+                            opacity: 0,
+                            background:
+                              'linear-gradient(270deg, rgba(24,6,1,0.48) 0%, rgba(255,250,240,0.16) 44%, rgba(24,6,1,0.34) 100%)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* SHEET 0 (FRONT HARDCOVER): Front = Hardcover | Back = Page 01 (Regular Pt.1) */}
+                  <div
+                    ref={(el) => {
+                      sheetRefs.current[0] = el;
+                    }}
+                    className={`book-preserve-3d absolute inset-y-0 right-0 w-1/2 origin-left will-change-transform ${
+                      flippedCount === 0 || flippedCount === 1 ? 'pointer-events-auto' : 'pointer-events-none'
+                    }`}
+                  >
+                    <div
+                      className="book-preserve-3d relative h-full w-full"
+                      style={{ transform: 'translateZ(6.4px)' }}
+                    >
+                      <div
+                        role={flippedCount === 0 ? 'button' : undefined}
+                        tabIndex={flippedCount === 0 ? 0 : -1}
+                        onClick={flippedCount === 0 ? handleOpenBook : undefined}
+                        onKeyDown={
+                          flippedCount === 0
+                            ? (e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  handleOpenBook();
+                                }
+                              }
+                            : undefined
+                        }
+                        aria-label={
+                          flippedCount === 0 ? 'Open Vini Cakes — The Cake Book' : undefined
+                        }
+                        className={`book-backface-hidden absolute inset-0 ${
+                          flippedCount === 0 ? 'cursor-pointer' : 'pointer-events-none'
+                        }`}
+                        style={{ transform: 'translateZ(0.2px)' }}
+                      >
+                        <MenuBookCover />
+                        <div
+                          ref={(el) => {
+                            frontShadeRefs.current[0] = el;
+                          }}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-r-[14px]"
+                          style={{
+                            opacity: 0,
+                            background:
+                              'linear-gradient(90deg, rgba(16,4,1,0.48) 0%, rgba(255,232,204,0.14) 48%, rgba(16,4,1,0.36) 100%)',
+                          }}
+                        />
+                      </div>
+                      <div
+                        className="book-backface-hidden absolute inset-0"
+                        style={{ transform: 'rotateY(180deg) translateZ(0.2px)' }}
+                      >
+                        <MenuPageContent
+                          page={BOOK_PAGES[0]}
+                          side="left"
+                          canTurnPrev={false}
+                        />
+                        <div
+                          ref={(el) => {
+                            backShadeRefs.current[0] = el;
+                          }}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-l-[10px]"
+                          style={{
+                            opacity: 0,
+                            background:
+                              'linear-gradient(270deg, rgba(24,6,1,0.48) 0%, rgba(255,250,240,0.16) 44%, rgba(24,6,1,0.34) 100%)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Right Page Turn Control */}
+            {/* Right Page Turn Control (outside page content) */}
             <button
               type="button"
               onClick={handleNext}
-              disabled={!canGoNext || bookPhase !== 'open'}
+              disabled={!canGoNext}
               aria-label="Next spread"
-              className={`ml-4 flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full border border-[#e5bd86]/25 bg-[#2d1209]/80 text-[#faf3e6] backdrop-blur-md transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] xl:ml-6 ${
-                canGoNext && bookPhase === 'open'
-                  ? 'opacity-100 hover:scale-105 hover:bg-[#47180a] active:scale-95'
-                  : 'cursor-not-allowed opacity-30'
+              className={`ml-9 flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full border border-[#e5bd86]/28 bg-[#2e1309]/85 text-[#faf3e6] backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                flippedCount === 0
+                  ? 'pointer-events-none opacity-0'
+                  : canGoNext
+                    ? 'opacity-100 hover:scale-105 hover:bg-[#4a1a0b] active:scale-95'
+                    : 'cursor-not-allowed opacity-30'
               }`}
             >
               <CaretRight size={22} weight="bold" aria-hidden="true" />
             </button>
           </div>
-        )}
 
-        {/* ---------------- MOBILE / TABLET SINGLE-PAGE BOOK VIEW (< 1024px) ---------------- */}
-        {isBookOpenOrAnimating && !isDesktop && (
-          <div
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-            className="book-scene-perspective relative mx-auto flex w-full max-w-[490px] flex-1 flex-col items-center justify-center"
-          >
-            <div
-              ref={mobileStageRef}
-              data-mobile-dir={mobileTurnDir}
-              className="relative w-full min-h-[540px] rounded-[12px] bg-[#310e05] p-[6px] shadow-[0_24px_48px_rgba(4,1,0,0.7)]"
-            >
-              {/* Subtle stacked page edge thickness on right */}
-              <div
-                aria-hidden="true"
-                className="book-page-edges-v pointer-events-none absolute inset-y-[8px] -right-[4px] w-[5px] rounded-r-[3px]"
-              />
-              <div className="min-h-[528px] w-full">
-                <MenuPageContent
-                  page={BOOK_PAGES[mobilePageIndex]}
-                  side="single"
-                  onCloseBook={closeBook}
+          {/* Primary Open CTA directly below closed hardcover on desktop */}
+          {flippedCount === 0 && (
+            <div className="mt-5 flex flex-col items-center gap-2">
+              <button
+                type="button"
+                onClick={handleOpenBook}
+                className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#faf3e6] px-7 py-3 text-base font-semibold tracking-[0.01em] text-[#361006] shadow-[0_16px_34px_-10px_rgba(6,1,0,0.8)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#fff9ef] active:scale-95"
+              >
+                <BookOpenText size={19} weight="bold" className="text-[#c94714]" aria-hidden="true" />
+                <span>Open the Menu</span>
+              </button>
+              <p className="font-mono text-[11px] tracking-[0.12em] text-[#e5bd86]/75">
+                4 chapters · 37 handcrafted selections
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* =====================================================================
+          MOBILE / TABLET SINGLE-PAGE 3D BOOK VIEW (< 1024px)
+          ===================================================================== */}
+      {!isDesktop && (
+        <section className="relative z-20 flex flex-1 flex-col items-center justify-center px-4 py-2">
+          {!mobileOpen ? (
+            <div className="flex flex-col items-center">
+              <div className="book-scene-perspective relative flex items-center justify-center py-3">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-2 left-1/2 h-12 w-[82%] -translate-x-1/2 rounded-full blur-2xl"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse at center, rgba(6, 1, 0, 0.88) 0%, rgba(16, 4, 1, 0.45) 56%, transparent 80%)',
+                  }}
                 />
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={handleOpenBook}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleOpenBook();
+                    }
+                  }}
+                  aria-label="Open Vini Cakes — The Cake Book"
+                  className="book-preserve-3d book-closed-float relative h-[430px] w-[306px] cursor-pointer"
+                  style={{ transform: 'rotateY(-18deg) rotateX(5deg)' }}
+                >
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-r-[14px] rounded-l-[3px] bg-[#1c0702]"
+                    style={{ transform: 'translateZ(-22px) translateX(3px) translateY(3px)' }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-y-0 left-0 w-[24px] origin-left rounded-l-[3px]"
+                    style={{
+                      transform: 'rotateY(-90deg)',
+                      background:
+                        'linear-gradient(90deg, #1b0601 0%, #3d1408 44%, #57200e 68%, #230902 100%)',
+                    }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="book-page-edges-v absolute top-[6px] bottom-[6px] right-[1px] w-[22px] origin-right"
+                    style={{ transform: 'rotateY(90deg) translateX(1px)' }}
+                  />
+                  <div className="relative h-full w-full" style={{ transform: 'translateZ(1px)' }}>
+                    <MenuBookCover compact />
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-col items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleOpenBook}
+                  className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#faf3e6] px-7 py-3 text-sm font-semibold text-[#361006] shadow-[0_16px_34px_-10px_rgba(6,1,0,0.8)] active:scale-95"
+                >
+                  <BookOpenText size={18} weight="bold" className="text-[#c94714]" aria-hidden="true" />
+                  <span>Open the Menu</span>
+                </button>
+                <p className="font-mono text-[11px] tracking-[0.12em] text-[#e5bd86]/75">
+                  4 chapters · 37 handcrafted selections
+                </p>
               </div>
             </div>
-          </div>
-        )}
-      </section>
+          ) : (
+            <div
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+              className="book-scene-perspective relative mx-auto flex w-full max-w-[460px] flex-1 flex-col items-center justify-center"
+            >
+              <div className="book-preserve-3d relative w-full rounded-[12px] bg-[#320f05] p-[6px] shadow-[0_24px_48px_rgba(4,1,0,0.72)]">
+                {/* Stacked cream page block along right margin */}
+                <div
+                  aria-hidden="true"
+                  className="book-page-edges-v pointer-events-none absolute inset-y-[8px] -right-[5px] w-[6px] rounded-r-[3px]"
+                />
+                {/* Stationary Current Mobile Page */}
+                <div className="relative min-h-[590px] w-full">
+                  <MenuPageContent page={BOOK_PAGES[mobilePageIndex]} side="single" />
+                </div>
+
+                {/* Tactile 3D Single-Page Hinged Turning Leaf Overlay */}
+                {mobileFlip && (
+                  <div
+                    ref={mobileFlipLeafRef}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-[6px] z-30 origin-left will-change-transform"
+                  >
+                    <MenuPageContent
+                      page={
+                        BOOK_PAGES[
+                          mobileFlip.direction === 1 ? mobileFlip.fromPage : mobileFlip.toPage
+                        ]
+                      }
+                      side="single"
+                    />
+                    <div
+                      ref={mobileFlipShadowRef}
+                      className="pointer-events-none absolute inset-0 rounded-[10px]"
+                      style={{
+                        opacity: 0,
+                        background:
+                          'linear-gradient(90deg, rgba(24,6,1,0.5) 0%, rgba(255,250,240,0.14) 50%, rgba(24,6,1,0.34) 100%)',
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* BOTTOM FOOTER BAR: Page Indicator & Mobile Prev/Next Controls */}
-      <footer className="relative z-30 mx-auto flex w-full max-w-[1200px] items-center justify-between gap-3 px-4 pt-1 pb-4 sm:px-8 sm:pb-6">
-        {bookPhase === 'open' ? (
+      <footer className="relative z-30 mx-auto flex w-full max-w-[1200px] items-center justify-between gap-3 px-4 pt-1 pb-4 sm:px-8 sm:pb-5">
+        {isBookOpen ? (
           <>
-            {/* Mobile Prev button (desktop uses large side buttons) */}
             <button
               type="button"
               onClick={handlePrev}
               disabled={!canGoPrev}
               aria-label="Previous page"
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#e5bd86]/25 bg-[#2d1209]/80 px-4 py-2 text-xs font-semibold text-[#faf3e6] lg:invisible ${
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#e5bd86]/25 bg-[#2e1309]/85 px-4 py-2 text-xs font-semibold text-[#faf3e6] lg:invisible ${
                 canGoPrev ? 'opacity-100 active:scale-95' : 'cursor-not-allowed opacity-30'
               }`}
             >
@@ -1090,8 +1308,7 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
               <span>Prev</span>
             </button>
 
-            {/* Visible Page & Category Indicator */}
-            <div className="mx-auto flex items-center gap-3 rounded-full border border-[#e5bd86]/18 bg-[#1b0a05]/75 px-4 py-2 backdrop-blur-md">
+            <div className="mx-auto flex items-center gap-3 rounded-full border border-[#e5bd86]/20 bg-[#1c0b05]/80 px-4 py-2 backdrop-blur-md">
               <BookOpen size={15} weight="bold" className="text-[#e85b23]" aria-hidden="true" />
               <span className="font-mono text-xs font-medium tabular-nums tracking-[0.06em] text-[#faf3e6]">
                 {isDesktop
@@ -1099,18 +1316,17 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
                   : `Page ${BOOK_PAGES[mobilePageIndex].pageLabel} / 0${BOOK_PAGES.length}`}
               </span>
               <span className="hidden h-3 w-[1px] bg-[#e5bd86]/25 sm:inline-block" aria-hidden="true" />
-              <span className="hidden text-xs font-medium text-[#ead7bc]/85 sm:inline">
+              <span className="hidden text-xs font-medium text-[#ead7bc]/90 sm:inline">
                 {isDesktop ? activeSpread.categoryTitle : BOOK_PAGES[mobilePageIndex].categoryTitle}
               </span>
             </div>
 
-            {/* Mobile Next button */}
             <button
               type="button"
               onClick={handleNext}
               disabled={!canGoNext}
               aria-label="Next page"
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#e5bd86]/25 bg-[#2d1209]/80 px-4 py-2 text-xs font-semibold text-[#faf3e6] lg:invisible ${
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#e5bd86]/25 bg-[#2e1309]/85 px-4 py-2 text-xs font-semibold text-[#faf3e6] lg:invisible ${
                 canGoNext ? 'opacity-100 active:scale-95' : 'cursor-not-allowed opacity-30'
               }`}
             >
@@ -1120,7 +1336,7 @@ export function MenuBookExperience({ onBookOpenChange }: MenuBookExperienceProps
           </>
         ) : (
           <div className="mx-auto text-center">
-            <span className="font-mono text-[11px] tracking-[0.14em] text-[#e5bd86]/65">
+            <span className="font-mono text-[11px] tracking-[0.14em] text-[#e5bd86]/70">
               {VINI_MENU_META.brandName} · {VINI_MENU_META.tagline}
             </span>
           </div>
